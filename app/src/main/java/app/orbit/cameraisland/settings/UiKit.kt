@@ -252,6 +252,10 @@ class UiKit(val act: Activity, title: String? = null, val embedded: Boolean = fa
 
     /** One colour dot; the selected one gets a ring around it. */
     private class Swatch(val act: Activity, val color: Int) : View(act) {
+        companion object {
+            val AUTO_WHEEL = intArrayOf(Color.rgb(255, 69, 58), Color.rgb(255, 214, 10), Color.rgb(48, 209, 88),
+                Color.rgb(100, 210, 255), Color.rgb(10, 132, 255), Color.rgb(191, 90, 242), Color.rgb(255, 69, 58))
+        }
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         var chosen = false
             set(v) { field = v; invalidate() }
@@ -259,7 +263,10 @@ class UiKit(val act: Activity, title: String? = null, val embedded: Boolean = fa
             val cx = width / 2f; val cy = height / 2f
             val r = minOf(width, height) / 2f - act.dp(1f)
             val inner = r - act.dp(if (chosen) 5f else 2f)
-            p.style = Paint.Style.FILL; p.color = color; c.drawCircle(cx, cy, inner, p)
+            p.style = Paint.Style.FILL; p.color = color
+            // 0 = "automatic" (use the activity's colour), shown as a colour wheel
+            if (color == 0) p.shader = android.graphics.SweepGradient(cx, cy, AUTO_WHEEL, null)
+            c.drawCircle(cx, cy, inner, p); p.shader = null
             // hairline so black / white dots stay visible on either background
             p.style = Paint.Style.STROKE; p.strokeWidth = act.dp(1f); p.color = Color.argb(60, 128, 128, 128); c.drawCircle(cx, cy, inner, p)
             if (chosen) { p.strokeWidth = act.dp(2.2f); p.color = Ui.ACCENT; c.drawCircle(cx, cy, r - act.dp(1f), p) }

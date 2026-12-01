@@ -60,7 +60,7 @@ class ScreenPrefs(private val prefs: SharedPreferences, private val scope: () ->
         /** Settings that describe how the island looks and where it sits on a particular screen. */
         val SCOPED = setOf(
             Prefs.OFFSET, Prefs.XOFFSET, Prefs.WIDTH, Prefs.PILL_HEIGHT, Prefs.CORNER, Prefs.BG_COLOR, Prefs.BG_ALPHA,
-            Prefs.OUTLINE, Prefs.GLOW, Prefs.PILL_GRADIENT, Prefs.WALLPAPER_ACCENT, Prefs.DOUBLE_PILL, Prefs.DOUBLE_SIDE, Prefs.DOUBLE_GAP,
+            Prefs.OUTLINE, Prefs.GLOW, Prefs.PILL_GRADIENT, Prefs.PILL_GRADIENT_COLOR, Prefs.PILL_GRADIENT_STRENGTH, Prefs.PILL_GRADIENT_BRIGHTNESS, Prefs.WALLPAPER_ACCENT, Prefs.DOUBLE_PILL, Prefs.DOUBLE_SIDE, Prefs.DOUBLE_GAP,
             Prefs.AUTO_CAMERA,
         )
 

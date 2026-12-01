@@ -28,6 +28,9 @@ object Prefs {
     const val OUTLINE = "outline_mode"             // none | accent
     const val GLOW = "glow"
     const val PILL_GRADIENT = "pill_gradient"       // gradient always on the small pill
+    const val PILL_GRADIENT_COLOR = "pill_gradient_color"           // 0 = the activity's colour
+    const val PILL_GRADIENT_STRENGTH = "pill_gradient_strength_pct"
+    const val PILL_GRADIENT_BRIGHTNESS = "pill_gradient_brightness_pct" // 100 = unchanged
     const val WALLPAPER_ACCENT = "wallpaper_accent"
     const val DOUBLE_PILL = "double_pill"
     const val DOUBLE_SIDE = "double_side"          // left | right

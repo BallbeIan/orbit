@@ -626,8 +626,16 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
     private fun auraColor(a: IslandActivity): Int {
         val accent = accentOf(a)
         if (mode != Mode.COLLAPSED || !alwaysGradient()) return accent
-        val hsv = FloatArray(3); Color.colorToHSV(accent, hsv)
-        return if (hsv[1] < 0.25f) Color.rgb(10, 132, 255) else accent
+        val picked = sp.int(Prefs.PILL_GRADIENT_COLOR, 0)
+        val base = if (picked != 0) picked else {
+            val hsv = FloatArray(3); Color.colorToHSV(accent, hsv)
+            // dark album art would give a near-black glow, so lift it to a visible brightness
+            if (hsv[1] < 0.25f) Color.rgb(10, 132, 255) else { hsv[2] = maxOf(hsv[2], 0.8f); Color.HSVToColor(hsv) }
+        }
+        // brightness: below 100% mixes towards black, above towards white
+        val b = sp.int(Prefs.PILL_GRADIENT_BRIGHTNESS, 100) / 100f
+        return if (b < 1f) mix(base, Color.BLACK, 1f - b)
+        else mix(base, Color.WHITE, (b - 1f).coerceAtMost(1f))
     }
 
     private fun strokeColor(a: IslandActivity?): Int =
@@ -668,8 +676,15 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         val p = primary ?: run { releaseWindow(); return }
         mode = m
         // with PILL_GRADIENT on, the small pill always carries the gradient, including when it is idle
-        val idleDark = p.type == ActivityType.IDLE && !(m == Mode.COLLAPSED && alwaysGradient())
-        aura.fadeIntensity(if (idleDark) 0f else if (m == Mode.COLLAPSED) 0.28f else 0.36f,
+        val custom = m == Mode.COLLAPSED && alwaysGradient()
+        aura.scaleBySaturation = !custom
+        aura.wide = custom
+        aura.fadeIntensity(when {
+            custom -> sp.int(Prefs.PILL_GRADIENT_STRENGTH, 50) / 100f
+            p.type == ActivityType.IDLE -> 0f
+            m == Mode.COLLAPSED -> 0.28f
+            else -> 0.36f
+        },
             animate = prev != Mode.HIDDEN && !hiding)
         aura.setAccent(auraColor(p), animate = prev != Mode.HIDDEN && !hiding)
         if (prev == Mode.EXPANDED && m != Mode.EXPANDED) setFocusable(false)

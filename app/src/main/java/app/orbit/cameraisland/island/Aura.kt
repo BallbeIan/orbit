@@ -34,6 +34,17 @@ class AuraView(ctx: Context) : View(ctx) {
     var radius = 0f
         set(v) { field = v; invalidate() }
 
+    /** Grey / white accents get a weaker glow. Off when the user picked the colour on purpose. */
+    var scaleBySaturation = true
+        set(v) { if (v != field) { field = v; invalidate() } }
+
+    /**
+     * Spreads the glow across the whole width instead of a soft spot behind the leading icon. On the small pill the
+     * spot sits under the album art / app icon and is mostly hidden.
+     */
+    var wide = false
+        set(v) { if (v != field) { field = v; invalidate() } }
+
     /** 0 = plain black. */
     var intensity = 0.3f
         set(v) { if (v != field) { field = v; invalidate() } }
@@ -71,9 +82,12 @@ class AuraView(ctx: Context) : View(ctx) {
         if (intensity > 0f) {
             // grey / white accents would only muddy the black, so the glow scales with how colourful the accent is
             val hsv = FloatArray(3); Color.colorToHSV(shownColor, hsv)
-            val a = (255 * intensity * (0.2f + 0.8f * hsv[1].coerceIn(0f, 1f))).toInt().coerceIn(0, 255)
+            val sat = if (scaleBySaturation) 0.2f + 0.8f * hsv[1].coerceIn(0f, 1f) else 1f
+            val a = (255 * intensity * sat).toInt().coerceIn(0, 255)
             val col = Color.argb(a, Color.red(shownColor), Color.green(shownColor), Color.blue(shownColor))
-            glow.shader = RadialGradient(w * 0.14f, h * 0.3f, maxOf(w * 0.55f, h * 1.0f), col, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            glow.shader = if (wide) LinearGradient(0f, 0f, w, 0f,
+                intArrayOf(col, tint(col, a * 6 / 10), tint(col, a * 3 / 10)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            else RadialGradient(w * 0.14f, h * 0.3f, maxOf(w * 0.55f, h * 1.0f), col, Color.TRANSPARENT, Shader.TileMode.CLAMP)
             c.drawRect(rect, glow)
             sheen.shader = LinearGradient(0f, 0f, 0f, h * 0.5f, Color.argb(18, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
             c.drawRect(rect, sheen)
@@ -89,6 +103,12 @@ class AuraView(ctx: Context) : View(ctx) {
 
 val WHITE_70 = Color.argb(178, 255, 255, 255)
 val WHITE_50 = Color.argb(128, 255, 255, 255)
+
+/** Mixes [from] towards [to] by [f] (0..1), colour channels only. */
+fun mix(from: Int, to: Int, f: Float): Int {
+    fun ch(x: Int, y: Int) = (x + (y - x) * f).toInt().coerceIn(0, 255)
+    return Color.rgb(ch(Color.red(from), Color.red(to)), ch(Color.green(from), Color.green(to)), ch(Color.blue(from), Color.blue(to)))
+}
 
 fun tint(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 

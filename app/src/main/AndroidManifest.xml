@@ -51,6 +51,15 @@
             </intent-filter>
         </activity>
 
+        <!-- turns the screen on for a new call / notification (fallback when the wake lock is ignored) -->
+        <activity
+            android:name=".WakeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
+
         <activity
             android:name=".settings.AppListActivity"
             android:exported="false"

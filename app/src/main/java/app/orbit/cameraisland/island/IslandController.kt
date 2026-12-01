@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import app.orbit.cameraisland.WakeActivity
 import android.view.WindowManager
 import app.orbit.cameraisland.IslandAccessibilityService
 import app.orbit.cameraisland.IslandService
@@ -37,11 +38,13 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
     /** How long each transient has actually been on screen as the main pill, and which ones ran out of time unseen. */
     private val shownMs = HashMap<String, Long>()
     private val waiting = HashSet<String>()
+    /** Transients whose time ran out while the screen was off: they get their full time once the screen is on. */
+    private val parked = HashSet<String>()
     private var primarySinceId: String? = null
     private var primarySince = 0L
 
     private fun totalShown(id: String): Long =
-        (shownMs[id] ?: 0L) + if (primarySinceId == id) SystemClock.uptimeMillis() - primarySince else 0L
+        (shownMs[id] ?: 0L) + if (primarySinceId == id && screenOn) SystemClock.uptimeMillis() - primarySince else 0L
     private var pinned: String? = null
     private var announceId: String? = null
     private var expandedId: String? = null
@@ -68,8 +71,15 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
-                Intent.ACTION_SCREEN_OFF -> { screenOn = false; panelOpen = false; overlay?.setPaused(true) }
-                Intent.ACTION_SCREEN_ON -> { screenOn = true; overlay?.setPaused(false); a11y?.refreshWindowState() }
+                Intent.ACTION_SCREEN_OFF -> {
+                    screenOn = false; panelOpen = false; overlay?.setPaused(true)
+                    creditShownTime()
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    screenOn = true; overlay?.setPaused(false); a11y?.refreshWindowState()
+                    primarySince = SystemClock.uptimeMillis()   // time with the screen off doesn't count as shown
+                    releaseParked()
+                }
             }
             recompute()
         }
@@ -152,6 +162,31 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
         recompute()
     }
 
+    private const val PARK_MAX_MS = 15 * 60_000L
+
+    /** Credits the main pill with the time it has been on screen so far. */
+    private fun creditShownTime() {
+        val now = SystemClock.uptimeMillis()
+        primarySinceId?.let { shownMs[it] = (shownMs[it] ?: 0L) + (now - primarySince) }
+        primarySince = now
+    }
+
+    /**
+     * The screen came on: notifications and alerts that arrived (or ran out of time) while it was off are shown now,
+     * each with its full time. Ones older than [PARK_MAX_MS] are dropped rather than replayed.
+     */
+    private fun releaseParked() {
+        if (parked.isEmpty()) return
+        val now = System.currentTimeMillis()
+        for (id in parked.toList()) {
+            parked.remove(id)
+            val a = acts[id] ?: continue
+            if (now - a.postedAt > PARK_MAX_MS) { remove(id); continue }
+            shownMs.remove(id)
+            scheduleExpiry(a)
+        }
+    }
+
     /** Turns the screen on for a new call / notification so the island can be seen while the phone is off. */
     @Suppress("DEPRECATION")
     private fun wakeScreenFor(a: IslandActivity) {
@@ -164,13 +199,20 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
             val pm = app.getSystemService(PowerManager::class.java)
             val lock = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "orbit:alert")
             lock.acquire(if (call) 30_000L else 6_000L)
+            // newer Android versions may ignore ACQUIRE_CAUSES_WAKEUP; if the screen is still off, use a turnScreenOn activity
+            handler.postDelayed({
+                if (!pm.isInteractive) try {
+                    app.startActivity(Intent(app, WakeActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+                } catch (_: Exception) {}
+            }, 400)
         } catch (_: Exception) {}
     }
 
     fun remove(id: String) {
         if (Looper.myLooper() != Looper.getMainLooper()) { handler.post { remove(id) }; return }
         if (acts.remove(id) == null) return
-        snoozed.remove(id)
+        snoozed.remove(id); parked.remove(id)
         if (pinned == id) pinned = null
         expiry.remove(id)?.let { handler.removeCallbacks(it) }
         shownMs.remove(id); waiting.remove(id)
@@ -182,7 +224,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
     fun removeWhere(pred: (IslandActivity) -> Boolean) {
         if (Looper.myLooper() != Looper.getMainLooper()) { handler.post { removeWhere(pred) }; return }
         val ids = acts.values.filter(pred).map { it.id }
-        ids.forEach { acts.remove(it); snoozed.remove(it); shownMs.remove(it); waiting.remove(it); expiry.remove(it)?.let { r -> handler.removeCallbacks(r) } }
+        ids.forEach { acts.remove(it); snoozed.remove(it); parked.remove(it); shownMs.remove(it); waiting.remove(it); expiry.remove(it)?.let { r -> handler.removeCallbacks(r) } }
         if (ids.isNotEmpty()) recompute()
     }
 
@@ -193,6 +235,12 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
         if (!a.isTransient) return
         val r = object : Runnable {
             override fun run() {
+                if (!screenOn) {
+                    expiry.remove(a.id)
+                    // never seen (arrived with the screen off): keep it for when the screen comes on; seen: it's done
+                    if (totalShown(a.id) < 1500) parked.add(a.id) else remove(a.id)
+                    return
+                }
                 if (expandedId == a.id) { handler.postDelayed(this, 3000); return }
                 expiry.remove(a.id)
                 // under ~1.5 s on screen = it was only the main pill for an instant (e.g. posted a moment before another)
@@ -200,7 +248,10 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
                     // It never had its turn on screen (another alert was in front): don't swallow it. Keep it until it
                     // becomes the main pill, which then starts a fresh, full timer. A generous cap stops a stuck queue.
                     waiting.add(a.id)
-                    val cap = Runnable { if (waiting.remove(a.id)) remove(a.id) }
+                    val cap = Runnable {
+                        if (!screenOn) { expiry.remove(a.id); waiting.remove(a.id); parked.add(a.id) }
+                        else if (waiting.remove(a.id)) remove(a.id)
+                    }
                     expiry[a.id] = cap
                     handler.postDelayed(cap, 20_000)
                     return
@@ -310,7 +361,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
         // bookkeeping for the queue: credit the previous main pill with the time it was shown
         val nowMs = SystemClock.uptimeMillis()
         if (primarySinceId != p?.id) {
-            primarySinceId?.let { shownMs[it] = (shownMs[it] ?: 0L) + (nowMs - primarySince) }
+            if (screenOn) primarySinceId?.let { shownMs[it] = (shownMs[it] ?: 0L) + (nowMs - primarySince) }
             primarySinceId = p?.id; primarySince = nowMs
         }
         // an alert that waited in the queue gets its full time now that it is the main pill
@@ -448,7 +499,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
     // ================= Preferences =================
 
     private val appearanceKeys = setOf(
-        Prefs.PILL_HEIGHT, Prefs.CORNER, Prefs.BG_COLOR, Prefs.BG_ALPHA, Prefs.OUTLINE, Prefs.GLOW, Prefs.PILL_GRADIENT,
+        Prefs.PILL_HEIGHT, Prefs.CORNER, Prefs.BG_COLOR, Prefs.BG_ALPHA, Prefs.OUTLINE, Prefs.GLOW, Prefs.PILL_GRADIENT, Prefs.PILL_GRADIENT_COLOR, Prefs.PILL_GRADIENT_STRENGTH, Prefs.PILL_GRADIENT_BRIGHTNESS,
         Prefs.WALLPAPER_ACCENT, Prefs.DOUBLE_SIDE, Prefs.DOUBLE_GAP, Prefs.DOUBLE_PILL, Prefs.WIDTH,
     )
 
