@@ -27,6 +27,7 @@ object Prefs {
     const val BG_ALPHA = "bg_alpha_pct"
     const val OUTLINE = "outline_mode"             // none | accent
     const val GLOW = "glow"
+    const val PILL_GRADIENT = "pill_gradient"       // gradient always on the small pill
     const val WALLPAPER_ACCENT = "wallpaper_accent"
     const val DOUBLE_PILL = "double_pill"
     const val DOUBLE_SIDE = "double_side"          // left | right

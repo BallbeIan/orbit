@@ -16,6 +16,8 @@ object AppearanceScreen {
         ui.slider("Background opacity", Prefs.BG_ALPHA, 100, 30, 100, "%")
         ui.choice("Outline", Prefs.OUTLINE, "none", listOf("none" to "None", "accent" to "Accent colour"))
         ui.toggle("Glow in the accent colour", Prefs.GLOW, false)
+        ui.toggle("Always show the colour gradient on the small pill", Prefs.PILL_GRADIENT, true,
+            "Also when nothing is playing. Grey or white activities use Orbit's blue so the gradient stays visible.")
         ui.toggle("Match accent colours to the wallpaper", Prefs.WALLPAPER_ACCENT, false,
             "Uses your wallpaper's main colour instead of the album-art / activity colour (Android 8.1+).")
         ui.section("Position")

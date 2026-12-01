@@ -448,7 +448,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
     // ================= Preferences =================
 
     private val appearanceKeys = setOf(
-        Prefs.PILL_HEIGHT, Prefs.CORNER, Prefs.BG_COLOR, Prefs.BG_ALPHA, Prefs.OUTLINE, Prefs.GLOW,
+        Prefs.PILL_HEIGHT, Prefs.CORNER, Prefs.BG_COLOR, Prefs.BG_ALPHA, Prefs.OUTLINE, Prefs.GLOW, Prefs.PILL_GRADIENT,
         Prefs.WALLPAPER_ACCENT, Prefs.DOUBLE_SIDE, Prefs.DOUBLE_GAP, Prefs.DOUBLE_PILL, Prefs.WIDTH,
     )
 

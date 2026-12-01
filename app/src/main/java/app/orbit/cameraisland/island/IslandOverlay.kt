@@ -617,6 +617,19 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
     private fun accentOf(a: IslandActivity): Int =
         if (sp.bool(Prefs.WALLPAPER_ACCENT, false)) wallpaperAccent ?: a.accent else a.accent
 
+    /**
+     * Colour of the glow. A grey or white accent (the idle pill, some notifications) gives almost no glow, so on the
+     * small pill it falls back to Orbit's blue (when [Prefs.PILL_GRADIENT] is on): the gradient is then always visible.
+     */
+    private fun alwaysGradient() = sp.bool(Prefs.PILL_GRADIENT, true)
+
+    private fun auraColor(a: IslandActivity): Int {
+        val accent = accentOf(a)
+        if (mode != Mode.COLLAPSED || !alwaysGradient()) return accent
+        val hsv = FloatArray(3); Color.colorToHSV(accent, hsv)
+        return if (hsv[1] < 0.25f) Color.rgb(10, 132, 255) else accent
+    }
+
     private fun strokeColor(a: IslandActivity?): Int =
         if (sp.str(Prefs.OUTLINE, "none") == "accent" && a != null) accentOf(a) else 0
 
@@ -654,8 +667,11 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         val prev = mode
         val p = primary ?: run { releaseWindow(); return }
         mode = m
-        aura.fadeIntensity(if (p.type == ActivityType.IDLE) 0f else if (m == Mode.COLLAPSED) 0.28f else 0.36f,
+        // with PILL_GRADIENT on, the small pill always carries the gradient, including when it is idle
+        val idleDark = p.type == ActivityType.IDLE && !(m == Mode.COLLAPSED && alwaysGradient())
+        aura.fadeIntensity(if (idleDark) 0f else if (m == Mode.COLLAPSED) 0.28f else 0.36f,
             animate = prev != Mode.HIDDEN && !hiding)
+        aura.setAccent(auraColor(p), animate = prev != Mode.HIDDEN && !hiding)
         if (prev == Mode.EXPANDED && m != Mode.EXPANDED) setFocusable(false)
         if (prev != m) {
             IslandController.onOverlayExpanded(p.id, m == Mode.EXPANDED, byUser)
@@ -1116,7 +1132,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         val accent = accentOf(p)
         val inset = topInset()
         banner.setCamera(cutoutHalf, inset); mediaExp.setTopInset(inset); genericExp.setCamera(cutoutHalf, inset)
-        aura.setAccent(accent, animate = attached && mode != Mode.HIDDEN && !hiding)
+        aura.setAccent(auraColor(p), animate = attached && mode != Mode.HIDDEN && !hiding)
         collapsed.bind(p, accent, dots)
         banner.bind(p, accent)
         if (p.kind == Kind.MEDIA) mediaExp.bind(p, accent) else genericExp.bind(p, accent)
