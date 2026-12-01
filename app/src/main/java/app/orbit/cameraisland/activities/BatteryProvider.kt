@@ -1,5 +1,6 @@
 package app.orbit.cameraisland.activities
 
+import app.orbit.cameraisland.tr
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -85,9 +86,9 @@ class BatteryProvider(private val ctx: Context) : IslandModule {
     private fun chargeInfo() = listOfNotNull(speedLabel(), eta()).joinToString(" · ")
 
     private fun speedLabel(): String {
-        if (lastPlugType == BatteryManager.BATTERY_PLUGGED_WIRELESS) return "Wireless charging"
+        if (lastPlugType == BatteryManager.BATTERY_PLUGGED_WIRELESS) return tr("Wireless charging")
         val ua = try { bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) } catch (_: Exception) { 0 }
-        return if (abs(ua) >= 2_000_000) "Fast charging" else "Charging"
+        return if (abs(ua) >= 2_000_000) tr("Fast charging") else tr("Charging")
     }
 
     private fun eta(): String? {
@@ -95,7 +96,7 @@ class BatteryProvider(private val ctx: Context) : IslandModule {
         val ms = try { bm.computeChargeTimeRemaining() } catch (_: Exception) { -1L }
         if (ms <= 0) return null
         val min = (ms / 60000).toInt()
-        return if (min >= 60) "${min / 60} h ${min % 60} min to full" else "$min min to full"
+        return if (min >= 60) tr("%d h %d min to full", min / 60, min % 60) else tr("%d min to full", min)
     }
 
     private fun onPlugged() {
@@ -119,8 +120,8 @@ class BatteryProvider(private val ctx: Context) : IslandModule {
         if (!prefs.getBoolean(Prefs.CHARGE_ANIM, true)) return
         val a = IslandActivity("battery:event", ActivityType.ALERT)
         val lv = level
-        a.title = "Unplugged"
-        a.subtitle = "$lv% remaining"
+        a.title = tr("Unplugged")
+        a.subtitle = tr("%d%% remaining", lv)
         a.accent = Color.WHITE
         a.icon = { BatteryDrawable(lv, false, if (lv <= 20) RED else Color.WHITE) }
         a.transientMs = 2600
@@ -140,10 +141,10 @@ class BatteryProvider(private val ctx: Context) : IslandModule {
         if (!plugged) {
             if (prefs.getBoolean(Prefs.CRIT_ALERT, true) && lv <= crit && !critFired) {
                 critFired = true; lowFired = true
-                lowAlert("Battery critical", RED, 10_000)
+                lowAlert(tr("Battery critical"), RED, 10_000)
             } else if (prefs.getBoolean(Prefs.LOW_ALERT, true) && lv <= low && !lowFired && lv > crit) {
                 lowFired = true
-                lowAlert("Battery low", ORANGE, 8_000)
+                lowAlert(tr("Battery low"), ORANGE, 8_000)
             }
         }
 
@@ -152,8 +153,8 @@ class BatteryProvider(private val ctx: Context) : IslandModule {
         if (plugged && prefs.getBoolean(Prefs.FULL_ALERT, true) && lv >= target && !fullFired) {
             fullFired = true
             val a = IslandActivity("battery:full", ActivityType.ALERT)
-            a.title = if (target >= 100) "Fully charged" else "Charged to $target%"
-            a.subtitle = "You can unplug"
+            a.title = if (target >= 100) tr("Fully charged") else tr("Charged to %d%%", target)
+            a.subtitle = tr("You can unplug")
             a.accent = GREEN
             a.icon = { BatteryDrawable(lv, false, GREEN) }
             a.transientMs = 5000
@@ -168,14 +169,14 @@ class BatteryProvider(private val ctx: Context) : IslandModule {
         val lv = level
         val a = IslandActivity("battery:low", ActivityType.BATTERY_ALERT)
         a.title = title
-        a.subtitle = "$lv% remaining"
+        a.subtitle = tr("%d%% remaining", lv)
         a.accent = color
         a.icon = { BatteryDrawable(lv, false, color) }
         a.trailing = Trailing.Label("$lv%")
         a.transientMs = ms
         a.presentation = Presentation.EXPANDED
         a.anim = AnimStyle.PULSE
-        a.buttons = listOf(ActionButton("Battery saver", color) { openSaver() })
+        a.buttons = listOf(ActionButton(tr("Battery saver"), color) { openSaver() })
         a.onOpen = { openSaver() }
         IslandController.post(a, announce = true)
     }

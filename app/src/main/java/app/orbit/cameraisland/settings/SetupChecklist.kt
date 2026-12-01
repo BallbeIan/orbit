@@ -1,5 +1,7 @@
 package app.orbit.cameraisland.settings
 
+import app.orbit.cameraisland.tr
+
 import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
@@ -128,8 +130,8 @@ class SetupChecklist(private val ui: UiKit) {
             { has(Manifest.permission.ANSWER_PHONE_CALLS) }, runtime(Manifest.permission.ANSWER_PHONE_CALLS))
 
         // header row (tap to expand / collapse)
-        headerDot = statusBadge(30)
-        headerTitle = Ui.text(act, 17f, Ui.TEXT, medium = true).apply { text = "Permissions" }
+        headerDot = statusBadge(26)
+        headerTitle = Ui.text(act, 15f, Ui.TEXT, medium = true).apply { text = tr("Permissions") }
         headerSummary = Ui.text(act, 13f, Ui.TEXT2).apply { setPadding(0, ui.dpi(2), 0, 0) }
         headerChevron = Ui.chevron(act)
         val texts = LinearLayout(act).apply {
@@ -140,7 +142,7 @@ class SetupChecklist(private val ui: UiKit) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = ui.dpi(60)
-            setPadding(ui.dpi(16), ui.dpi(10), ui.dpi(14), ui.dpi(10))
+            setPadding(ui.dpi(20), ui.dpi(10), ui.dpi(20), ui.dpi(10))
             background = Ui.ripple(null)
             isClickable = true
             addView(headerDot)
@@ -154,24 +156,23 @@ class SetupChecklist(private val ui: UiKit) {
         for (it in items) {
             if (!it.show()) continue
             list.addView(View(act).apply { setBackgroundColor(Ui.DIVIDER) },
-                LinearLayout.LayoutParams(-1, 1).apply { marginStart = ui.dpi(16) })
-            it.dot = statusBadge(24)
-            val label = Ui.text(act, 16f, Ui.TEXT).apply { text = it.label + if (it.required) "" else "  ·  Optional" }
-            val why = Ui.text(act, 13f, Ui.TEXT2).apply { text = it.why; setPadding(0, ui.dpi(2), 0, 0) }
-            it.grantBtn = Ui.text(act, 14f, Ui.ACCENT, medium = true).apply {
-                text = "Grant"
+                LinearLayout.LayoutParams(-1, 1).apply { marginStart = ui.dpi(54); marginEnd = ui.dpi(20) })
+            it.dot = statusBadge(20)
+            val label = Ui.text(act, 15f, Ui.TEXT).apply { text = if (it.required) tr(it.label) else tr("%s (optional)", tr(it.label)) }
+            val why = Ui.text(act, 12.5f, Ui.TEXT2).apply { text = tr(it.why); setPadding(0, ui.dpi(2), 0, 0) }
+            // the permission Orbit needs gets the filled button; optional ones a quieter tinted one
+            it.grantBtn = Ui.text(act, 13.5f, if (it.required) Ui.ON_ACCENT else Ui.ACCENT, medium = true).apply {
+                text = tr("Grant")
                 gravity = Gravity.CENTER
-                setPadding(ui.dpi(16), ui.dpi(7), ui.dpi(16), ui.dpi(7))
-                background = GradientDrawable().apply {
-                    cornerRadius = act.dp(20f); setColor(Color.argb(38, Color.red(Ui.ACCENT), Color.green(Ui.ACCENT), Color.blue(Ui.ACCENT)))
-                }
+                setPadding(ui.dpi(14), ui.dpi(7), ui.dpi(14), ui.dpi(7))
+                background = Ui.ripple(Ui.round(act, if (it.required) Ui.ACCENT else Color.TRANSPARENT, 16f))
                 setOnClickListener { _ -> it.grant() }
             }
             val texts2 = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; addView(label); addView(why) }
             it.row = LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(ui.dpi(16), ui.dpi(11), ui.dpi(14), ui.dpi(11))
+                setPadding(ui.dpi(20), ui.dpi(10), ui.dpi(20), ui.dpi(10))
                 addView(it.dot)
                 addView(texts2, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ui.dpi(14); marginEnd = ui.dpi(10) })
                 addView(it.grantBtn)
@@ -181,14 +182,14 @@ class SetupChecklist(private val ui: UiKit) {
 
         restricted = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(ui.dpi(16), ui.dpi(12), ui.dpi(16), ui.dpi(14))
+            setPadding(ui.dpi(20), ui.dpi(12), ui.dpi(20), ui.dpi(14))
             setBackgroundColor(Color.argb(28, Color.red(Ui.WARN), Color.green(Ui.WARN), Color.blue(Ui.WARN)))
             addView(Ui.text(act, 13f, Ui.WARN).apply {
-                text = "Notification access or Accessibility greyed out (\"Restricted setting\")? Open App info → ⋮ menu → Allow restricted settings, then try again."
+                text = tr("Notification access or Accessibility greyed out (\"Restricted setting\")? Open App info → ⋮ menu → Allow restricted settings, then try again.")
                 setLineSpacing(0f, 1.15f)
             })
             addView(Ui.text(act, 15f, Ui.ACCENT, medium = true).apply {
-                text = "Open app info"
+                text = tr("Open app info")
                 setPadding(0, ui.dpi(10), 0, 0)
                 setOnClickListener {
                     act.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${act.packageName}")))
@@ -224,8 +225,8 @@ class SetupChecklist(private val ui: UiKit) {
             !overlayOk -> Triple("Almost there", Ui.WARN, "Enable the accessibility service so the island can appear")
             else -> Triple("All set", Ui.OK, "Orbit is ready — play something")
         }
-        headerTitle.text = title
-        headerSummary.text = summary
+        headerTitle.text = tr(title)
+        headerSummary.text = tr(summary)
         setStatus(headerDot, color, if (color == Ui.OK) true else false)
         if (!userToggled) expanded = !allOk
         applyExpanded()

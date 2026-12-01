@@ -1,5 +1,6 @@
 package app.orbit.cameraisland.island
 
+import app.orbit.cameraisland.tr
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
@@ -49,6 +50,9 @@ class DotsView(ctx: Context) : View(ctx) {
         }
     }
 }
+
+/** Tallest the scrollable message list in the expanded view gets (dp). */
+private const val HISTORY_MAX_DP = 168
 
 /** The small pill: [icon] ........ [trailing]. */
 class CollapsedView(ctx: Context) : LinearLayout(ctx) {
@@ -216,7 +220,7 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
             seek.progress = v.percent / 5
             seek.progressTintList = ColorStateList.valueOf(Color.WHITE)
             value.visibility = VISIBLE
-            value.text = if (v.muted) "Muted" else "${v.percent}%"
+            value.text = if (v.muted) tr("Muted") else "${v.percent}%"
         } else {
             texts.visibility = VISIBLE
             seek.visibility = GONE
@@ -370,6 +374,12 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
     private val ring = RingView(ctx)
     private val label = TextView(ctx)
     private val bar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal)
+    /** The chat's messages, scrollable, newest at the bottom (header then shows only the title). */
+    private val historyList = LinearLayout(ctx).apply { orientation = VERTICAL }
+    private val historyScroll = object : android.widget.ScrollView(ctx) {
+        override fun onMeasure(w: Int, h: Int) =
+            super.onMeasure(w, MeasureSpec.makeMeasureSpec(ctx.dpi(HISTORY_MAX_DP), MeasureSpec.AT_MOST))
+    }.apply { isVerticalScrollBarEnabled = true; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(ctx.dpi(18)) }
     private val buttons = LinearLayout(ctx)
     private val replyRow = LinearLayout(ctx)
     private val replyField = EditText(ctx)
@@ -402,6 +412,9 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
         header.addView(timer); header.addView(label)
         header.addView(ring, LayoutParams(ctx.dpi(36), ctx.dpi(36)))
         addView(header, LayoutParams(-1, -2))
+
+        historyScroll.addView(historyList, android.widget.FrameLayout.LayoutParams(-1, -2))
+        addView(historyScroll, LayoutParams(-1, -2).apply { topMargin = ctx.dpi(10) })
 
         bar.max = 1000
         slimBar(ctx, bar, 5f)
@@ -442,6 +455,21 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
         if ((spacer.layoutParams as LayoutParams).height != h) { spacer.layoutParams = LayoutParams(-1, h); requestLayout() }
     }
 
+    private fun bindHistory(lines: List<CharSequence>) {
+        historyScroll.visibility = if (lines.isEmpty()) GONE else VISIBLE
+        historyList.removeAllViews()
+        lines.forEachIndexed { i, line ->
+            historyList.addView(TextView(context).apply {
+                // older messages a little dimmer, the newest one in full white
+                Type.body(this, 15f)
+                if (i == lines.lastIndex) setTextColor(Color.WHITE)
+                text = line
+            }, LayoutParams(-1, -2).apply { if (i > 0) topMargin = context.dpi(6) })
+        }
+        // open at the newest message; older ones are above
+        historyScroll.post { historyScroll.scrollTo(0, historyList.height) }
+    }
+
     private fun sendReply() {
         val text = replyField.text.toString().trim()
         if (text.isEmpty()) return
@@ -458,7 +486,9 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
         icon.setImageDrawable(iconOf(a))
         title.text = a.title
         sub.text = a.subtitle
-        sub.visibility = if (a.subtitle.isEmpty()) GONE else VISIBLE
+        val chat = a.history.isNotEmpty()
+        sub.visibility = if (a.subtitle.isEmpty() || chat) GONE else VISIBLE
+        bindHistory(a.history)
         header.setOnClickListener { IslandController.open(a) }
         for (v in listOf<View>(timer, ring, label)) v.visibility = GONE
         timerSpec = null

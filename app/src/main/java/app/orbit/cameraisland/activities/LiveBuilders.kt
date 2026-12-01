@@ -1,5 +1,6 @@
 package app.orbit.cameraisland.activities
 
+import app.orbit.cameraisland.tr
 import android.app.Notification
 import android.app.RemoteInput
 import android.content.Context
@@ -63,7 +64,7 @@ class LiveBuilders(private val ctx: Context) {
     fun reply(d: NotifData): ReplyAction? {
         val act = d.actions.firstOrNull { isReply(it) && it.actionIntent != null } ?: return null
         val ri = act.remoteInputs.first { it.allowFreeFormInput }
-        return ReplyAction(ri.label?.toString()?.ifEmpty { null } ?: "Reply") { text ->
+        return ReplyAction(ri.label?.toString()?.ifEmpty { null } ?: tr("Reply")) { text ->
             val fill = Intent()
             val b = Bundle().apply { putCharSequence(ri.resultKey, text) }
             RemoteInput.addResultsToIntent(act.remoteInputs, fill, b)
@@ -91,7 +92,7 @@ class LiveBuilders(private val ctx: Context) {
         val canTelecom = ctx.checkSelfPermission(android.Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED
         if (incoming) {
             a.priority = 200
-            a.subtitle = d.text.ifEmpty { "Incoming call" }
+            a.subtitle = d.text.ifEmpty { tr("Incoming call") }
             a.presentation = Presentation.EXPANDED
             a.trailing = Trailing.Dot(GREEN)
             // Phone-app calls are answered through Telecom. Calls from other apps (WhatsApp, Telegram, Signal...) are
@@ -116,9 +117,9 @@ class LiveBuilders(private val ctx: Context) {
                 }
             }
             if (btns.none { it.color == GREEN } && canTelecom && systemCall)
-                btns = btns + ActionButton("Answer", GREEN) { try { telecom.acceptRingingCall() } catch (_: Exception) {} }
+                btns = btns + ActionButton(tr("Answer"), GREEN) { try { telecom.acceptRingingCall() } catch (_: Exception) {} }
             if (btns.none { it.color == GREEN } && !systemCall)
-                btns = btns + ActionButton("Answer", GREEN) {
+                btns = btns + ActionButton(tr("Answer"), GREEN) {
                     val ok = d.answerIntent?.let { Intents.send(ctx, it) } ?: false
                     if (!ok) {
                         val fs = d.n.fullScreenIntent
@@ -126,7 +127,7 @@ class LiveBuilders(private val ctx: Context) {
                     }
                 }
             if (btns.none { it.color == RED } && (d.declineIntent != null || canTelecom && android.os.Build.VERSION.SDK_INT >= 28))
-                btns = listOf(ActionButton("Decline", RED) {
+                btns = listOf(ActionButton(tr("Decline"), RED) {
                     // the call's own decline first (the only thing that works for WhatsApp, Telegram...), then Telecom
                     val sent = !systemCall && (d.declineIntent?.let { Intents.send(ctx, it) } ?: false)
                     if (!sent) {
@@ -137,11 +138,11 @@ class LiveBuilders(private val ctx: Context) {
             // order: red (decline) first, green (answer) last, like a phone UI
             btns = btns.sortedBy { if (it.color == RED) 0 else if (it.color == GREEN) 2 else 1 }
         } else {
-            a.subtitle = d.text.ifEmpty { "On call" }
+            a.subtitle = d.text.ifEmpty { tr("On call") }
             a.trailing = if (d.isTimer) Trailing.Timer(d.whenMs, false) else Trailing.Dot(GREEN)
             val systemCall = d.pkg in dialerPackages
             if (btns.none { it.color == RED } && (d.hangUpIntent != null || canTelecom && android.os.Build.VERSION.SDK_INT >= 28))
-                btns = btns + ActionButton("Hang up", RED) {
+                btns = btns + ActionButton(tr("Hang up"), RED) {
                     // Telecom can only end phone-app calls; an app's own call (WhatsApp...) ends through the call's own hang-up
                     val sent = !systemCall && (d.hangUpIntent?.let { Intents.send(ctx, it) } ?: false)
                     if (!sent) {
@@ -155,7 +156,7 @@ class LiveBuilders(private val ctx: Context) {
             val controls = ArrayList<ActionButton>()
             if (!has("mute")) {
                 val on = CallControls.muted(ctx)
-                controls += ActionButton(if (on) "Unmute" else "Mute", if (on) BLUE else 0) { CallControls.toggleMute(ctx); refresh() }
+                controls += ActionButton(if (on) tr("Unmute") else tr("Mute"), if (on) BLUE else 0) { CallControls.toggleMute(ctx); refresh() }
             }
             // Audio output: a menu of the outputs the phone has (earpiece, speaker, headphones, Bluetooth).
             // Android lets only the app that owns a call (the phone app) change its audio output, so the menu is offered for
@@ -171,7 +172,7 @@ class LiveBuilders(private val ctx: Context) {
             if (!has("speaker") && !systemCall && InAppSpeaker.available() &&
                 app.orbit.cameraisland.settings.Prefs.get(ctx).getBoolean(app.orbit.cameraisland.settings.Prefs.APP_CALL_SPEAKER, false)) {
                 val on = CallControls.currentKind(ctx) == CallControls.Kind.SPEAKER
-                controls += ActionButton("Speaker", if (on) BLUE else 0) {
+                controls += ActionButton(tr("Speaker"), if (on) BLUE else 0) {
                     InAppSpeaker.press(ctx, d) { handler.postDelayed({ refresh() }, 300) }
                 }
             }
@@ -203,7 +204,7 @@ class LiveBuilders(private val ctx: Context) {
                 }, 400)     // the audio route takes a moment to change
             }
         }
-        return options + ActionButton("Back") { routeMenu.remove(d.key); refresh() }
+        return options + ActionButton(tr("Back")) { routeMenu.remove(d.key); refresh() }
     }
 
     // ---- Alarm ringing ----
@@ -211,7 +212,7 @@ class LiveBuilders(private val ctx: Context) {
     fun alarm(d: NotifData): IslandActivity {
         val a = IslandActivity(id(d), ActivityType.ALARM)
         a.priority = 190
-        a.title = d.title.ifEmpty { "Alarm" }
+        a.title = d.title.ifEmpty { tr("Alarm") }
         a.subtitle = d.text
         a.accent = YELLOW
         a.icon = d.factory { d.appIcon() ?: d.largeIcon() }
@@ -249,12 +250,12 @@ class LiveBuilders(private val ctx: Context) {
         val chrono = d.samsungChronometer()
         val paused = d.actions.any { it.title?.toString()?.equals("Resume", ignoreCase = true) == true }
         val a = IslandActivity(id(d), ActivityType.TIMER)
-        a.title = d.title.ifEmpty { if (isTimer) "Timer" else "Stopwatch" }
-        a.subtitle = d.samsungSecondary.ifEmpty { if (paused) "Paused" else "" }
+        a.title = d.title.ifEmpty { if (isTimer) tr("Timer") else tr("Stopwatch") }
+        a.subtitle = d.samsungSecondary.ifEmpty { if (paused) tr("Paused") else "" }
         a.accent = ORANGE
         a.icon = d.factory { d.appIcon() ?: d.largeIcon() }
         a.trailing = when {
-            paused -> Trailing.Label((chrono?.text ?: d.text).ifEmpty { "Paused" })
+            paused -> Trailing.Label((chrono?.text ?: d.text).ifEmpty { tr("Paused") })
             chrono != null -> Trailing.Timer(chrono.wallBaseMs, chrono.countDown)
             d.text.isNotEmpty() -> Trailing.Label(d.text)
             else -> return null
@@ -319,11 +320,12 @@ class LiveBuilders(private val ctx: Context) {
         val a = IslandActivity(id(d), type)
         a.title = d.title.ifEmpty { d.appLabel }
         a.subtitle = d.subtitle
+        a.history = d.history
         a.icon = d.factory { d.appIcon() ?: d.largeIcon() }
         a.buttons = buttons(d)
         a.reply = reply(d)
         a.onOpen = open(d)
-        a.expandable = a.buttons.isNotEmpty() || a.reply != null
+        a.expandable = a.buttons.isNotEmpty() || a.reply != null || a.history.isNotEmpty()
         a.presentation = Presentation.BANNER
         if (type == ActivityType.NOTIFICATION) a.transientMs = if (live) 8000 else 4000
         return a

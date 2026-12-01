@@ -1,5 +1,7 @@
 package app.orbit.cameraisland.settings
 
+import app.orbit.cameraisland.tr
+
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.SharedPreferences
@@ -109,7 +111,7 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
     init {
         setWillNotDraw(false)
         background = GradientDrawable().apply {
-            val r = act.dp(28f)
+            val r = act.dp(16f)
             cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r)
         }
         outlineProvider = ViewOutlineProvider.BACKGROUND
@@ -131,14 +133,15 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
         addView(secondary, LayoutParams(act.dpi(36), act.dpi(36), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
 
         // footer: what is being shown, and the master switch
-        footerLabel.setTextColor(WHITE_70); footerLabel.textSize = 13f
-        addView(footerLabel, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(act.dpi(20), 0, 0, act.dpi(15)) })
+        footerLabel.setTextColor(WHITE_70); footerLabel.textSize = 12f
+        addView(footerLabel, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(act.dpi(20), 0, 0, act.dpi(12)) })
+        master.scale = 0.75f
         val chip = LinearLayout(act).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply { setColor(Color.argb(46, 255, 255, 255)); cornerRadius = act.dp(20f) }
-            setPadding(act.dpi(14), act.dpi(4), act.dpi(6), act.dpi(4))
-            addView(TextView(act).apply { text = "Island"; setTextColor(Color.WHITE); textSize = 14f }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = act.dpi(10) })
-            addView(master, LinearLayout.LayoutParams(act.dpi(51), act.dpi(31)))
+            background = GradientDrawable().apply { setColor(Color.argb(46, 255, 255, 255)); cornerRadius = act.dp(16f) }
+            setPadding(act.dpi(12), act.dpi(3), act.dpi(4), act.dpi(3))
+            addView(TextView(act).apply { text = tr("Island"); setTextColor(Color.WHITE); textSize = 12.5f }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = act.dpi(8) })
+            addView(master, LinearLayout.LayoutParams(-2, -2))
         }
         master.isChecked = prefs.getBoolean(Prefs.ENABLED, true)
         master.onChange = { prefs.edit().putBoolean(Prefs.ENABLED, it).apply() }
@@ -158,7 +161,7 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
         val a = build(d)
         val target = viewFor(d)
         bind(d, a)
-        footerLabel.text = "Preview · ${d.label}  ·  tap to change"
+        footerLabel.text = tr("%s · tap to change", tr(d.label))
         if (width == 0) { started = true; return }     // sized on first layout
         morphTo(target, animate && started)
         started = true
@@ -217,27 +220,27 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
             }
             Demo.MESSAGE -> {
                 a.accent = Color.rgb(10, 132, 255)
-                a.title = "Alex"; a.subtitle = "Are we still on for dinner tonight?"
+                a.title = "Alex"; a.subtitle = tr("Are we still on for dinner tonight?")
                 a.icon = { letterIcon("A", Color.rgb(10, 132, 255)) }
             }
             Demo.CHARGING -> {
                 a.accent = Color.rgb(48, 209, 88)
-                a.title = "78%"; a.subtitle = "42 min to full"
+                a.title = "78%"; a.subtitle = tr("%d min to full", 42)
                 a.icon = { BatteryDrawable(78, true, Color.rgb(48, 209, 88)) }
             }
             Demo.VOLUME -> {
                 a.kind = Kind.VOLUME
                 a.accent = Color.rgb(10, 132, 255)
-                a.title = "Media"
+                a.title = tr("Media")
                 a.icon = { IconDrawable(Icon.VOLUME, Color.WHITE) }
                 a.volume = VolumeInfo(false, 55) {}
             }
             Demo.TIMER -> {
                 a.accent = Color.rgb(255, 159, 10)
-                a.title = "Timer"; a.subtitle = "Pasta"
+                a.title = tr("Timer"); a.subtitle = tr("Pasta")
                 a.icon = { IconDrawable(Icon.ALARM, Color.WHITE) }
                 a.trailing = Trailing.Timer(System.currentTimeMillis() + 4 * 60_000L + 12_000L, true)
-                a.buttons = listOf(ActionButton("Pause") {}, ActionButton("Stop", Color.rgb(255, 69, 58)) {})
+                a.buttons = listOf(ActionButton(tr("Pause")) {}, ActionButton(tr("Stop"), Color.rgb(255, 69, 58)) {})
             }
         }
         current = a
@@ -332,7 +335,7 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
     }
 
     // below the real status bar and camera, so the preview never sits on top of the camera (the distance setting still nudges it)
-    private fun pillTop() = topInset + act.dpi(12) + act.dpi(sp.int(Prefs.OFFSET, Prefs.DEFAULT_OFFSET)).coerceAtMost(act.dpi(40)) / 3
+    private fun pillTop() = topInset + act.dpi(8) + act.dpi(sp.int(Prefs.OFFSET, Prefs.DEFAULT_OFFSET)).coerceAtMost(act.dpi(32)) / 4
 
     private fun applyGeometry() {
         val lp = pill.layoutParams as LayoutParams
@@ -380,9 +383,9 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
     }
 
     override fun onMeasure(w: Int, h: Int) {
-        val footer = act.dpi(54)
-        val want = pillTop() + curH + footer + act.dpi(10)
-        super.onMeasure(w, MeasureSpec.makeMeasureSpec(max(want, act.dpi(150)), MeasureSpec.EXACTLY))
+        val footer = act.dpi(40)
+        val want = pillTop() + curH + footer + act.dpi(6)
+        super.onMeasure(w, MeasureSpec.makeMeasureSpec(max(want, act.dpi(112)), MeasureSpec.EXACTLY))
     }
 
     private var fitted = false

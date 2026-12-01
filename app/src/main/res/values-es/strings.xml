@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Orbit</string>
+    <string name="a11y_description">Permite que Orbit se muestre sobre la barra de estado, ejecute gestos como inicio, recientes y captura de pantalla, se oculte en las apps que elijas y se oculte mientras el panel de notificaciones está abierto (mira qué ventanas hay en pantalla, nunca su contenido). Orbit nunca lee lo que hay en tu pantalla, excepto, si activas \"Botón de altavoz en llamadas de apps\", el botón de altavoz de la pantalla de llamada de una app cuando tocas Altavoz.</string>
+</resources>

@@ -1,5 +1,6 @@
 package app.orbit.cameraisland.gestures
 
+import app.orbit.cameraisland.tr
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
@@ -37,13 +38,13 @@ object ActionRunner {
             GestureAction.TORCH -> Torch.toggle(ctx)
             GestureAction.LAUNCH_APP -> {
                 val pkg = Prefs.get(ctx).getString(Prefs.gestureAppKey(gesture.key), null)
-                if (!Intents.openPackage(ctx, pkg)) toast(ctx, "No app chosen for this gesture")
+                if (!Intents.openPackage(ctx, pkg)) toast(ctx, tr("No app chosen for this gesture"))
             }
         }
     }
 
     private fun global(ctx: Context, svc: AccessibilityService?, action: Int) {
-        if (svc == null) { toast(ctx, "Enable the Orbit accessibility service for this gesture"); return }
+        if (svc == null) { toast(ctx, tr("Enable the Orbit accessibility service for this gesture")); return }
         // TAKE_SCREENSHOT/LOCK_SCREEN need API 28; older devices just ignore the unknown id.
         svc.performGlobalAction(action)
     }
@@ -54,7 +55,7 @@ object ActionRunner {
             val sbm = ctx.getSystemService("statusbar")
             Class.forName("android.app.StatusBarManager").getMethod(method).invoke(sbm)
         } catch (_: Throwable) {
-            toast(ctx, "Enable the Orbit accessibility service to open the shade")
+            toast(ctx, tr("Enable the Orbit accessibility service to open the shade"))
         }
     }
 

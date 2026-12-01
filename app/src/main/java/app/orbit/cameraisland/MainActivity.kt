@@ -19,11 +19,15 @@ import app.orbit.cameraisland.island.IconDrawable
 import app.orbit.cameraisland.island.IslandController
 import app.orbit.cameraisland.island.dp
 import app.orbit.cameraisland.island.dpi
+import android.animation.LayoutTransition
 import app.orbit.cameraisland.settings.ActivitiesScreen
 import app.orbit.cameraisland.settings.AlertsScreen
 import app.orbit.cameraisland.settings.AppearanceScreen
 import app.orbit.cameraisland.settings.BatteryScreen
+import app.orbit.cameraisland.settings.BehaviourScreen
+import app.orbit.cameraisland.settings.CallsScreen
 import app.orbit.cameraisland.settings.GesturesScreen
+import app.orbit.cameraisland.settings.NotificationsScreen
 import app.orbit.cameraisland.settings.IslandPreviewCard
 import app.orbit.cameraisland.settings.IslandPreviewCard.Demo
 import app.orbit.cameraisland.settings.LiveScreen
@@ -35,30 +39,45 @@ import app.orbit.cameraisland.settings.UiKit
 
 /**
  * The settings app. One screen: the live island preview on top (always visible, so every change is seen at once),
- * the page below, and four tabs. Opening an activity such as Music or Battery pushes its settings onto the same
- * screen and puts that situation on the preview.
+ * the page below, and four text tabs at the bottom (One UI style, within thumb reach). Opening an activity such as Music or Battery pushes its
+ * settings onto the same screen and puts that situation on the preview.
  */
 class MainActivity : Activity() {
 
     enum class Tab(val label: String, val icon: Icon, val demo: Demo) {
-        LOOK("Look", Icon.SLIDERS, Demo.MUSIC_PILL),
+        LOOK("Look", Icon.PALETTE, Demo.MUSIC_PILL),
         ACTIVITIES("Activities", Icon.BOLT, Demo.MESSAGE),
-        GESTURES("Gestures", Icon.TOUCH, Demo.MUSIC_PILL),
+        BEHAVIOUR("Behaviour", Icon.TOUCH, Demo.MUSIC_PILL),
         SETUP("Setup", Icon.GEAR, Demo.MUSIC_PILL),
     }
 
-    enum class Section(val title: String, val subtitle: String, val icon: Icon, val color: Int, val demo: Demo, val build: (UiKit) -> Unit) {
-        MUSIC("Music", "Pause behaviour", Icon.WAVEFORM, Color.rgb(0, 190, 180), Demo.MUSIC_OPEN, { MusicScreen.build(it) }),
-        LIVE("Live activities", "Calls, timers, navigation, per-app rules", Icon.BOLT, Color.rgb(255, 149, 0), Demo.TIMER, { LiveScreen.build(it) }),
-        BATTERY("Battery & charging", "Charging animation and alerts", Icon.BATTERY, Color.rgb(52, 199, 89), Demo.CHARGING, { BatteryScreen.build(it) }),
-        ALERTS("System alerts", "Wi-Fi, Bluetooth, volume, privacy dots", Icon.BELL, Color.rgb(0, 122, 255), Demo.VOLUME, { AlertsScreen.build(it) }),
+    /** Pages opened from a tab. [inActivities] = listed on the Activities tab. */
+    enum class Section(val title: String, val subtitle: String, val icon: Icon, val color: Int, val demo: Demo,
+                       val inActivities: Boolean = true, val build: (UiKit) -> Unit) {
+        NOTIFICATIONS("Notifications", "Peeks, chats and per-app rules", Icon.BELL, Color.rgb(124, 140, 255), Demo.MESSAGE,
+            build = { NotificationsScreen.build(it) }),
+        MUSIC("Music", "When the island closes after you pause", Icon.WAVEFORM, Color.rgb(40, 196, 186), Demo.MUSIC_OPEN,
+            build = { MusicScreen.build(it) }),
+        CALLS("Calls & alarms", "Answer, speaker, snooze", Icon.ALARM, Color.rgb(255, 99, 140), Demo.MESSAGE,
+            build = { CallsScreen.build(it) }),
+        LIVE("Live activities", "Timers, navigation, rides and downloads", Icon.BOLT, Color.rgb(255, 150, 50), Demo.TIMER,
+            build = { LiveScreen.build(it) }),
+        BATTERY("Battery & charging", "Charging animation and battery alerts", Icon.BATTERY, Color.rgb(90, 200, 110), Demo.CHARGING,
+            build = { BatteryScreen.build(it) }),
+        ALERTS("System alerts", "Wi-Fi, Bluetooth, volume, privacy dots", Icon.WIFI, Color.rgb(70, 160, 255), Demo.VOLUME,
+            build = { AlertsScreen.build(it) }),
+        GESTURES("Gestures", "", Icon.TOUCH, Color.rgb(124, 140, 255), Demo.MUSIC_PILL, inActivities = false,
+            build = { GesturesScreen.build(it) }),
     }
 
     private lateinit var preview: IslandPreviewCard
     private lateinit var content: FrameLayout
-    private lateinit var tabBar: LinearLayout
+    private lateinit var tabBar: FrameLayout
+    private lateinit var tabRow: LinearLayout
+    private lateinit var indicator: View
     private lateinit var strip: View
-    private val tabButtons = HashMap<Tab, Pair<ImageView, TextView>>()
+    private class TabButton(val item: LinearLayout, val label: TextView)
+    private val tabButtons = HashMap<Tab, TabButton>()
     private lateinit var setupBadge: View
 
     private val uis = ArrayList<UiKit>()
@@ -77,7 +96,7 @@ class MainActivity : Activity() {
         root.addView(preview, LinearLayout.LayoutParams(-1, -2))
 
         strip = buildStrip()
-        root.addView(strip, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dpi(14), dpi(10), dpi(14), 0) })
+        root.addView(strip, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dpi(12), dpi(10), dpi(12), 0) })
 
         content = FrameLayout(this)
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -126,58 +145,66 @@ class MainActivity : Activity() {
 
     // ---------------- chrome ----------------
 
-    private fun buildTabBar(): LinearLayout {
-        val line = View(this).apply { setBackgroundColor(Ui.DIVIDER) }
-        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        wrap.addView(line, LinearLayout.LayoutParams(-1, 1))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+    /** One UI bottom tabs: text only; the current one bold on a soft rounded highlight. */
+    private fun buildTabBar(): FrameLayout {
+        tabRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dpi(10), dpi(6), dpi(10), dpi(8))
+        }
         for (t in Tab.values()) {
-            val icon = ImageView(this).apply { setImageDrawable(IconDrawable(t.icon, Ui.TEXT2)) }
-            val label = Ui.text(this, 11f, Ui.TEXT2, medium = true).apply { text = t.label; gravity = Gravity.CENTER; setPadding(0, dpi(3), 0, 0) }
-            val iconBox = FrameLayout(this).apply {
-                addView(icon, FrameLayout.LayoutParams(dpi(26), dpi(26), Gravity.CENTER))
+            val label = Ui.text(this, 15f, Ui.TEXT2).apply {
+                text = tr(t.label); isSingleLine = true
+                // a long word in another language shrinks a little rather than being cut off
+                setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            }
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                contentDescription = tr(t.label)
+                addView(label, LinearLayout.LayoutParams(0, -2, 1f).apply { gravity = Gravity.CENTER_VERTICAL })
+                label.gravity = Gravity.CENTER
                 if (t == Tab.SETUP) {
                     setupBadge = View(context).apply {
                         background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Ui.BAD) }
                         visibility = View.GONE
                     }
-                    addView(setupBadge, FrameLayout.LayoutParams(dpi(9), dpi(9), Gravity.TOP or Gravity.END).apply { setMargins(0, 0, dpi(-2), 0) })
+                    addView(setupBadge, LinearLayout.LayoutParams(dpi(6), dpi(6)).apply { marginStart = dpi(4); bottomMargin = dpi(10) })
                 }
-            }
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(0, dpi(8), 0, dpi(8))
-                background = Ui.ripple(null)
-                isClickable = true
-                addView(iconBox, LinearLayout.LayoutParams(dpi(30), dpi(28)))
-                addView(label)
                 setOnClickListener { select(t) }
             }
-            tabButtons[t] = icon to label
-            row.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+            tabButtons[t] = TabButton(item, label)
+            tabRow.addView(item, LinearLayout.LayoutParams(0, dpi(44), 1f).apply { marginStart = dpi(2); marginEnd = dpi(2) })
         }
-        wrap.addView(row, LinearLayout.LayoutParams(-1, -2))
-        // the bottom system inset is added as padding on this container
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Ui.SURFACE)
-            addView(wrap, LinearLayout.LayoutParams(-1, -2))
+        indicator = View(this)   // unused in this style; kept so the tab code stays simple
+        return FrameLayout(this).apply {
+            setBackgroundColor(Ui.BG)
+            addView(tabRow, FrameLayout.LayoutParams(-1, -2))
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
+    private fun styleTabs(animate: Boolean = true) {
+        for ((t, b) in tabButtons) {
+            val on = t == tab
+            b.label.setTextColor(if (on) Ui.TEXT else Ui.TEXT2)
+            b.label.typeface = if (on) android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD) else android.graphics.Typeface.DEFAULT
+            b.item.background = Ui.ripple(Ui.round(this, if (on) Ui.CONTAINER else Color.TRANSPARENT, 22f))
+        }
+    }
+
+    /** A One UI suggestion card above the page while Orbit is still missing a permission it needs. */
     private fun buildStrip(): View = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dpi(16), dpi(12), dpi(12), dpi(12))
-        background = GradientDrawable().apply {
-            cornerRadius = dp(16f)
-            setColor(Color.argb(40, Color.red(Ui.WARN), Color.green(Ui.WARN), Color.blue(Ui.WARN)))
-        }
+        setPadding(dpi(20), dpi(6), dpi(8), dpi(6))
+        background = Ui.round(context, Ui.SURFACE, 26f)
         visibility = View.GONE
         isClickable = true
-        addView(Ui.text(context, 15f, Ui.TEXT, medium = true).apply { text = "Finish setup to start using Orbit" },
-            LinearLayout.LayoutParams(0, -2, 1f))
-        addView(Ui.chevron(context, color = Ui.TEXT2))
+        addView(View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Ui.BAD) } },
+            LinearLayout.LayoutParams(dpi(8), dpi(8)))
+        addView(Ui.text(context, 14.5f, Ui.TEXT).apply { text = tr("Orbit needs a permission to work") },
+            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dpi(12) })
+        addView(Ui.textButton(context, "Set up") { select(Tab.SETUP) })
         setOnClickListener { select(Tab.SETUP) }
     }
 
@@ -191,10 +218,11 @@ class MainActivity : Activity() {
 
     private fun pageFor(t: Tab): View = pages.getOrPut(t) {
         val ui = when (t) {
-            Tab.LOOK -> UiKit(this, "Look", embedded = true).also { AppearanceScreen.build(it) }
-            Tab.ACTIVITIES -> UiKit(this, "Activities", embedded = true).also { ActivitiesScreen.build(it) { s -> openSection(s) } }
-            Tab.GESTURES -> UiKit(this, "Gestures", embedded = true).also { GesturesScreen.build(it) }
-            Tab.SETUP -> UiKit(this, "Setup", embedded = true).also { checklist = SetupScreen.build(it); checklist?.refresh() }
+            // no page title: the selected tab in the bar already names the page, and the space goes to the settings
+            Tab.LOOK -> UiKit(this, null, embedded = true).also { AppearanceScreen.build(it) }
+            Tab.ACTIVITIES -> UiKit(this, null, embedded = true).also { ActivitiesScreen.build(it) { s -> openSection(s) } }
+            Tab.BEHAVIOUR -> UiKit(this, null, embedded = true).also { BehaviourScreen.build(it) { openSection(Section.GESTURES) } }
+            Tab.SETUP -> UiKit(this, null, embedded = true).also { checklist = SetupScreen.build(it); checklist?.refresh() }
         }
         uis.add(ui)
         ui.root
@@ -209,18 +237,15 @@ class MainActivity : Activity() {
         (page.parent as? FrameLayout)?.removeView(page)
         content.addView(page, FrameLayout.LayoutParams(-1, -1))
         if (!firstTime) { page.alpha = 0f; page.animate().alpha(1f).setDuration(160).start() }
-        for ((tb, v) in tabButtons) {
-            val c = if (tb == t) Ui.ACCENT else Ui.TEXT2
-            v.first.setImageDrawable(IconDrawable(tb.icon, c)); v.second.setTextColor(c)
-        }
+        styleTabs(animate = !firstTime)
         preview.setDemo(t.demo, animate = !firstTime)
         updateAttention()
     }
 
     private fun openSection(s: Section) {
-        val ui = UiKit(this, s.title, embedded = true).also { s.build(it) }
+        val ui = UiKit(this, null, embedded = true).also { s.build(it) }
         uis.add(ui)
-        val back = Ui.topBar(this, backLabel = tab.label, onBack = { popPage() }, showTheme = false)
+        val back = Ui.topBar(this, backLabel = tab.label, onBack = { popPage() }, showTheme = false, title = s.title)
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Ui.BG)

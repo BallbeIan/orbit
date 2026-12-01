@@ -19,8 +19,8 @@ android {
         applicationId = "app.orbit.cameraisland"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "3.9"
+        versionCode = 17
+        versionName = "3.10"
     }
 
     signingConfigs {
@@ -58,4 +58,14 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    // Screenshot tests (app/src/test): render the settings screens on the JVM with Robolectric, no device needed.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.maxHeapSize = "1280m" }
+    }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }

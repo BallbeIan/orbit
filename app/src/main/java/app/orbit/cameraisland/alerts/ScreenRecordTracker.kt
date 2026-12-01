@@ -1,5 +1,6 @@
 package app.orbit.cameraisland.alerts
 
+import app.orbit.cameraisland.tr
 import android.content.Context
 import app.orbit.cameraisland.activities.NotifData
 
@@ -29,7 +30,7 @@ object ScreenRecordTracker {
             active = true; key = d.key
             start = if (d.whenMs > 0) d.whenMs else System.currentTimeMillis()
         }
-        Alerts.indicator(ctx, AlertType.SCREEN_REC, true, "Recording screen", "", timerBase = start)
+        Alerts.indicator(ctx, AlertType.SCREEN_REC, true, tr("Recording screen"), "", timerBase = start)
         return true
     }
 

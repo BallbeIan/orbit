@@ -1,5 +1,7 @@
 package app.orbit.cameraisland.settings
 
+import app.orbit.cameraisland.tr
+
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
@@ -77,9 +79,9 @@ class AppListActivity : Activity() {
 
     private fun statusOf(pkg: String): String = when (kind) {
         "modes" -> when (prefs.getString(Prefs.APP_MODE_PREFIX + pkg, "auto")) {
-            "peek" -> "Peek"; "live" -> "Live"; "off" -> "Off"; else -> "Auto"
+            "peek" -> tr("Peek"); "live" -> tr("Live"); "off" -> tr("Off"); else -> tr("Auto")
         }
-        "multi" -> if (pkg in multiSet()) "Hidden" else ""
+        "multi" -> if (pkg in multiSet()) tr("Hidden") else ""
         else -> if (prefs.getString(key, null) == pkg) "✓" else ""
     }
 
@@ -92,10 +94,10 @@ class AppListActivity : Activity() {
         col.addView(Ui.topBar(this))
         col.addView(Ui.largeTitle(this, intent.getStringExtra("title") ?: "Apps").apply { setPadding(dpi(22), dpi(4), dpi(22), dpi(8)) })
         intent.getStringExtra("hint")?.let {
-            col.addView(Ui.text(this, 13f, Ui.TEXT2).apply { text = it; setLineSpacing(0f, 1.12f); setPadding(dpi(22), 0, dpi(22), dpi(10)) })
+            col.addView(Ui.text(this, 13f, Ui.TEXT2).apply { text = tr(it); setLineSpacing(0f, 1.12f); setPadding(dpi(22), 0, dpi(22), dpi(10)) })
         }
         val search = EditText(this).apply {
-            hint = "Search apps"; setHintTextColor(Ui.TEXT2); setTextColor(Ui.TEXT); isSingleLine = true
+            hint = tr("Search apps"); setHintTextColor(Ui.TEXT2); setTextColor(Ui.TEXT); isSingleLine = true
             textSize = 15f
             background = Ui.round(this@AppListActivity, Ui.SURFACE, 14f)
             setPadding(dpi(16), dpi(12), dpi(16), dpi(12))

@@ -1,5 +1,6 @@
 package app.orbit.cameraisland.island
 
+import app.orbit.cameraisland.tr
 import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Color
@@ -13,7 +14,7 @@ import android.graphics.drawable.Drawable
 import android.view.animation.DecelerateInterpolator
 
 /** Built-in vector-style icons, drawn on a 24x24 grid so any alert can use any of them. */
-enum class Icon(val key: String, val label: String, val inPicker: Boolean = true) {
+enum class Icon(val key: String, val labelEn: String, val inPicker: Boolean = true) {
     WIFI("wifi", "Wi-Fi"), BLUETOOTH("bluetooth", "Bluetooth"), HEADPHONES("headphones", "Headphones"),
     HOTSPOT("hotspot", "Hotspot"), VPN("vpn", "VPN shield"), ALARM("alarm", "Alarm clock"),
     VOLUME("volume", "Speaker"), BELL("bell", "Bell"), DND("dnd", "Do not disturb"),
@@ -25,6 +26,9 @@ enum class Icon(val key: String, val label: String, val inPicker: Boolean = true
     PALETTE("palette", "Palette", false), MUSIC("music", "Music note", false), TOUCH("touch", "Touch", false),
     SLIDERS("sliders", "Sliders", false), EYE("eye", "Eye", false), WAVEFORM("waveform", "Waveform", false), GEAR("gear", "Gear", false), SEND("send", "Send", false), EXCLAIM("exclaim", "Exclamation", false),
     PLAY("play", "Play", false), PAUSE("pause", "Pause", false), PREVIOUS("previous", "Previous", false), NEXT("next", "Next", false);
+
+    /** Shown name, in the app's language. */
+    val label: String get() = tr(labelEn)
 
     companion object { fun from(key: String?, def: Icon) = values().firstOrNull { it.key == key } ?: def }
 }

@@ -1,10 +1,12 @@
 package app.orbit.cameraisland.settings
 
+import app.orbit.cameraisland.tr
+
 object AppearanceScreen {
     fun build(ui: UiKit) {
         if (ScreenProfile.foldable(ui.act)) {
             ui.section("Screen")
-            ui.note("Editing the ${ScreenProfile.label(ui.act)}. On a foldable these settings are saved separately for each screen: fold or unfold the phone and open Island there to change the other screen.")
+            ui.note(tr("Editing the %s. On a foldable these settings are saved separately for each screen: fold or unfold the phone and open Orbit there to change the other screen.", tr(ScreenProfile.label(ui.act))))
         }
 
         ui.section("Shape")
@@ -13,16 +15,17 @@ object AppearanceScreen {
         ui.slider("Corner roundness", Prefs.CORNER, 100, 0, 100, "%")
         ui.section("Colour")
         ui.colors("Background", Prefs.BG_COLOR, android.graphics.Color.BLACK, Palette.BG)
-        ui.slider("Background opacity", Prefs.BG_ALPHA, 100, 30, 100, "%")
+        ui.slider("Opacity", Prefs.BG_ALPHA, 100, 30, 100, "%")
         ui.choice("Outline", Prefs.OUTLINE, "none", listOf("none" to "None", "accent" to "Accent colour"))
         ui.toggle("Glow in the accent colour", Prefs.GLOW, false)
-        ui.toggle("Always show the colour gradient on the small pill", Prefs.PILL_GRADIENT, true,
-            "Also when nothing is playing. Grey or white activities use Orbit's blue so the gradient stays visible.")
-        ui.colors("Gradient colour (first dot: the activity's colour)", Prefs.PILL_GRADIENT_COLOR, 0, listOf(0) + Palette.ACCENT)
-        ui.slider("Gradient strength", Prefs.PILL_GRADIENT_STRENGTH, 50, 5, 100, "%")
-        ui.slider("Gradient brightness", Prefs.PILL_GRADIENT_BRIGHTNESS, 100, 40, 160, "%")
         ui.toggle("Match accent colours to the wallpaper", Prefs.WALLPAPER_ACCENT, false,
-            "Uses your wallpaper's main colour instead of the album-art / activity colour (Android 8.1+).")
+            "Uses your wallpaper's main colour instead of the album art or app colour.")
+        ui.section("Gradient")
+        ui.toggle("Gradient on the small pill", Prefs.PILL_GRADIENT, true,
+            "Always there, also when nothing is playing. Grey or white activities use Orbit's blue.")
+        ui.colors("Colour (the wheel uses each activity's own)", Prefs.PILL_GRADIENT_COLOR, 0, listOf(0) + Palette.ACCENT)
+        ui.slider("Strength", Prefs.PILL_GRADIENT_STRENGTH, 50, 5, 100, "%")
+        ui.slider("Brightness", Prefs.PILL_GRADIENT_BRIGHTNESS, 100, 40, 160, "%")
         ui.section("Position")
         ui.toggle("Align to the camera automatically", Prefs.AUTO_CAMERA, true,
             "Finds where the front camera is on this screen (punch hole, notch or under-display camera) and centres the island on it.")

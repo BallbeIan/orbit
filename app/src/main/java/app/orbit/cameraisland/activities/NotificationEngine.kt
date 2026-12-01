@@ -26,7 +26,14 @@ class NotificationEngine(private val ctx: Context) {
 
     private val prefs = Prefs.get(ctx)
     private val builders = LiveBuilders(ctx)
-    private val lastSig = HashMap<String, String>()
+    /**
+     * Title + text of each notification last seen, so silent re-posts of unchanged content are not shown again
+     * (WhatsApp re-posts every unread chat when a new message comes in). Oldest entries drop out first.
+     */
+    private val lastSig = object : LinkedHashMap<String, String>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > MAX_SIGS
+    }
+    private fun sigOf(d: NotifData) = "${d.title}\u0000${d.text}"
     private val liveKeys = HashSet<String>()
 
     fun restored(sbn: StatusBarNotification) = handle(sbn, null, initial = true)
@@ -65,6 +72,7 @@ class NotificationEngine(private val ctx: Context) {
 
     private companion object {
         const val THROTTLE_MS = 500L
+        const val MAX_SIGS = 300
         const val SAMSUNG_CLOCK = "com.sec.android.app.clockpackage"
     }
 
@@ -103,7 +111,9 @@ class NotificationEngine(private val ctx: Context) {
             return
         }
         if (liveKeys.remove(d.key)) IslandController.remove("n:${d.key}")   // no longer qualifies
-        if (!initial) peek(d, mode)
+        // notifications already there when Orbit starts aren't shown, but are remembered: otherwise the app's next
+        // re-post of them (unchanged) would look new and pop up
+        if (initial) lastSig[d.key] = sigOf(d) else peek(d, mode)
     }
 
     /** The live activity for this notification, or null if it should be a plain peek / ignored. */
@@ -139,10 +149,9 @@ class NotificationEngine(private val ctx: Context) {
         if (d.title.isEmpty()) return
 
         // Skip silent re-posts of the same content.
-        val sig = "${d.title}\u0000${d.text}"
+        val sig = sigOf(d)
         if (lastSig[d.key] == sig) return
         lastSig[d.key] = sig
-        if (lastSig.size > 200) lastSig.clear()
 
         IslandController.post(builders.generic(d, live = mode == "live"), announce = true)
     }

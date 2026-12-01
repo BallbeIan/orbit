@@ -1,5 +1,6 @@
 package app.orbit.cameraisland.alerts
 
+import app.orbit.cameraisland.tr
 import android.content.Context
 import android.graphics.Color
 import app.orbit.cameraisland.island.ActivityType
@@ -20,7 +21,7 @@ import app.orbit.cameraisland.settings.Prefs
 
 /** Every system alert: default icon / colour / animation, all overridable in settings. */
 enum class AlertType(
-    val key: String, val label: String, val defIcon: Icon, val defColor: Int, val defAnim: AnimStyle,
+    val key: String, val labelEn: String, val defIcon: Icon, val defColor: Int, val defAnim: AnimStyle,
     val defEnabled: Boolean = true,
 ) {
     WIFI("wifi", "Wi-Fi connected / disconnected", Icon.WIFI, BLUE, AnimStyle.POP),
@@ -38,6 +39,9 @@ enum class AlertType(
     NFC("nfc", "NFC on / off", Icon.NFC, BLUE, AnimStyle.POP, defEnabled = false),
     MOBILE_DATA("mobile_data", "Mobile data connected / lost", Icon.DATA, GREEN, AnimStyle.POP, defEnabled = false),
     FLASHLIGHT("flashlight", "Flashlight on / off", Icon.FLASHLIGHT, YELLOW, AnimStyle.POP, defEnabled = false);
+
+    /** Shown name, in the app's language. */
+    val label: String get() = tr(labelEn)
 }
 
 /** Builds and posts alert / indicator activities using the user's per-alert style. */

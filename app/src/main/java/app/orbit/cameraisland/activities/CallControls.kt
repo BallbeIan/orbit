@@ -1,5 +1,6 @@
 package app.orbit.cameraisland.activities
 
+import app.orbit.cameraisland.tr
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -18,7 +19,11 @@ object CallControls {
 
     // ---- audio output ----
 
-    enum class Kind(val label: String) { EARPIECE("Earpiece"), SPEAKER("Speaker"), HEADPHONES("Headphones"), BLUETOOTH("Bluetooth") }
+    enum class Kind(val labelEn: String) {
+        EARPIECE("Earpiece"), SPEAKER("Speaker"), HEADPHONES("Headphones"), BLUETOOTH("Bluetooth");
+        /** Shown name, in the app's language. */
+        val label: String get() = tr(labelEn)
+    }
 
     /** One choice in the audio menu. [device] is null on Android 11 and older, where only speaker on/off exists. */
     class Route(val kind: Kind, val label: String, val device: AudioDeviceInfo?)
@@ -35,7 +40,7 @@ object CallControls {
 
     /** The outputs the phone offers right now, in a sensible order (earpiece, speaker, headphones, Bluetooth...). */
     fun routes(ctx: Context): List<Route> {
-        if (Build.VERSION.SDK_INT < 31) return listOf(Route(Kind.EARPIECE, "Earpiece", null), Route(Kind.SPEAKER, "Speaker", null))
+        if (Build.VERSION.SDK_INT < 31) return listOf(Route(Kind.EARPIECE, Kind.EARPIECE.label, null), Route(Kind.SPEAKER, Kind.SPEAKER.label, null))
         return am(ctx).availableCommunicationDevices
             .mapNotNull { d -> kindOf(d.type)?.let { k ->
                 Route(k, if (k == Kind.BLUETOOTH) d.productName?.toString()?.takeIf { it.isNotBlank() } ?: k.label else k.label, d)

@@ -56,6 +56,8 @@ class IslandActivity(val id: String, val type: ActivityType) {
     var accent: Int = Color.WHITE
     var title: CharSequence = ""
     var subtitle: CharSequence = ""
+    /** Earlier messages of a chat, oldest first, scrollable in the expanded view (empty = just [subtitle]). */
+    var history: List<CharSequence> = emptyList()
     var trailing: Trailing = Trailing.None
 
     /** 0..1 progress bar in the expanded view; < 0 hides it. */

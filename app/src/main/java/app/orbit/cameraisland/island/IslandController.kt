@@ -1,5 +1,6 @@
 package app.orbit.cameraisland.island
 
+import app.orbit.cameraisland.Lang
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -74,6 +75,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
                 Intent.ACTION_SCREEN_OFF -> {
                     screenOn = false; panelOpen = false; overlay?.setPaused(true)
                     handler.removeCallbacks(wakeOff)
+                    wakeOnly = false
                     creditShownTime()
                 }
                 Intent.ACTION_SCREEN_ON -> {
@@ -93,6 +95,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
         if (::app.isInitialized) return
         app = ctx.applicationContext
         prefs = Prefs.get(app)
+        Lang.init(app)
     }
 
     fun attachAccessibility(svc: IslandAccessibilityService) {
@@ -212,6 +215,8 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
             else -> "off"
         }
         if (style == "off") return
+        // woken for a notification: show just that, not the music / timers behind it (until the phone is used)
+        if (!call && prefs.getBoolean(Prefs.WAKE_ONLY_NOTIF, true)) wakeOnly = true
         val secs = if (call) 0 else Prefs.wakeSeconds(prefs)
         wakeOffCancelled = false
         val pm = app.getSystemService(PowerManager::class.java)
@@ -245,7 +250,16 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
     }
 
     /** The user is using the phone: leave the screen on. */
-    fun cancelWakeScreenOff() { wakeOffCancelled = true; handler.removeCallbacks(wakeOff) }
+    fun cancelWakeScreenOff() {
+        wakeOffCancelled = true; handler.removeCallbacks(wakeOff)
+        if (wakeOnly) { wakeOnly = false; recompute() }
+    }
+
+    /**
+     * The screen was woken for a notification and the phone hasn't been used since: the island shows only
+     * notifications and urgent things (calls, a ringing alarm, system alerts), not music, timers or other live activities.
+     */
+    private var wakeOnly = false
 
     fun remove(id: String) {
         if (Looper.myLooper() != Looper.getMainLooper()) { handler.post { remove(id) }; return }
@@ -388,12 +402,15 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
         }
         val o = overlay!!
 
-        val all = ordered()
+        val all = ordered().let { list ->
+            if (!wakeOnly) list
+            else list.filter { it.isTransient || it.type == ActivityType.CALL || it.type == ActivityType.ALARM }
+        }
         val (inds, main) = all.partition { it.type == ActivityType.INDICATOR }
         val slots = main + inds
         var p = slots.getOrNull(0)
         val s = slots.getOrNull(1)
-        if (p == null && prefs.getString(Prefs.SHOW_MODE, "activity") == "always") p = idle
+        if (p == null && !wakeOnly && prefs.getString(Prefs.SHOW_MODE, "activity") == "always") p = idle
         primaryId = p?.id
         secondaryId = s?.id
         // bookkeeping for the queue: credit the previous main pill with the time it was shown
@@ -547,6 +564,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
         media?.onPrefChanged(key)
         when (ScreenPrefs.baseKey(key)) {
             Prefs.VOLUME_REPLACE -> a11y?.syncKeyFilter()
+            Prefs.LANGUAGE -> { Lang.init(app); overlay?.refreshAppearance() }
             Prefs.OFFSET, Prefs.XOFFSET, Prefs.AUTO_CAMERA -> overlay?.updateOffset()
             in appearanceKeys -> overlay?.refreshAppearance()
         }

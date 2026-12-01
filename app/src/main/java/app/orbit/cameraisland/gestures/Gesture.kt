@@ -1,9 +1,10 @@
 package app.orbit.cameraisland.gestures
 
+import app.orbit.cameraisland.tr
 import android.content.Context
 import app.orbit.cameraisland.settings.Prefs
 
-enum class GestureAction(val id: String, val label: String) {
+enum class GestureAction(val id: String, val labelEn: String) {
     NONE("none", "Do nothing"),
     EXPAND("expand", "Expand / collapse"),
     DISMISS("dismiss", "Collapse or dismiss"),
@@ -21,6 +22,9 @@ enum class GestureAction(val id: String, val label: String) {
     TORCH("torch", "Toggle flashlight"),
     LAUNCH_APP("launch_app", "Launch an app…");
 
+    /** Shown name, in the app's language. */
+    val label: String get() = tr(labelEn)
+
     /** Does nothing without an activity on screen, so it is not offered for the idle camera tap. */
     val needsActivity get() = this == EXPAND || this == DISMISS || this == OPEN_APP
 
@@ -32,7 +36,7 @@ enum class GestureAction(val id: String, val label: String) {
     }
 }
 
-enum class Gesture(val key: String, val label: String, val default: GestureAction) {
+enum class Gesture(val key: String, val labelEn: String, val default: GestureAction) {
     TAP("tap", "Tap", GestureAction.EXPAND),
     DOUBLE_TAP("double_tap", "Double tap", GestureAction.NONE),
     LONG_PRESS("long_press", "Long press", GestureAction.OPEN_APP),
@@ -42,6 +46,9 @@ enum class Gesture(val key: String, val label: String, val default: GestureActio
     SWIPE_UP("swipe_up", "Swipe up", GestureAction.DISMISS),
     /** Tapping where the camera is while the island has nothing to show (an invisible target sits over the camera). */
     CAMERA_TAP("camera_tap", "Tap the camera (island idle)", GestureAction.NONE);
+
+    /** Shown name, in the app's language. */
+    val label: String get() = tr(labelEn)
 
     fun action(ctx: Context): GestureAction =
         GestureAction.from(Prefs.get(ctx).getString(Prefs.gestureKey(key), null)) ?: default

@@ -1,39 +1,35 @@
 package app.orbit.cameraisland.settings
 
+import app.orbit.cameraisland.tr
+
 import app.orbit.cameraisland.gestures.Gesture
 import app.orbit.cameraisland.gestures.GestureAction
 
+/** Behaviour → Gestures: one row per gesture, its action as a chip. */
 object GesturesScreen {
-    private fun appLabel(ui: UiKit, pkg: String?): String {
-        if (pkg == null) return "Not chosen"
-        return try { ui.act.packageManager.getApplicationLabel(ui.act.packageManager.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { "Not installed" }
-    }
-
     fun build(ui: UiKit) {
-        ui.note("Assign an action to every gesture on the island. Gestures never interfere with the buttons and sliders inside the expanded island. Actions marked * need the accessibility service. Note: giving double tap an action makes single taps wait ~0.2 s to tell them apart, so it is off by default.")
-        ui.section("Responsiveness")
-        ui.toggle("Expand on touch", Prefs.TAP_ON_TOUCH, false,
-            "Runs the Tap action the moment you touch the island instead of when you lift your finger, so it feels faster. Only applies when Tap is \"Expand / collapse\" and double tap is off. A swipe or long press that starts on the island will expand it too.")
-        val options = GestureAction.values().map { it.id to (it.label + if (it.needsAccessibility) " *" else "") }
-        for (g in Gesture.values()) {
-            ui.section(g.label)
-            if (g == Gesture.CAMERA_TAP) {
-                ui.note("When the island has nothing to show, an invisible target sits over your camera. Tap it to run this action. While an action is set, that spot on the screen no longer passes touches through (for example a swipe down from there). Off by default.")
-            }
-            // expand / collapse / open-app mean nothing when there is no activity on screen
-            val actions = if (g == Gesture.CAMERA_TAP) GestureAction.values().filter { !it.needsActivity }
-                .map { it.id to (it.label + if (it.needsAccessibility) " *" else "") } else options
-            ui.choice("Action", Prefs.gestureKey(g.key), g.default.id, actions) { chosen ->
+        ui.note("Gestures work on the island itself and never get in the way of the buttons and sliders inside it. Actions marked * need the accessibility service.")
+        fun label(a: GestureAction) = a.label + if (a.needsAccessibility) " *" else ""
+        ui.section("On the island")
+        for (g in Gesture.values().filter { it != Gesture.CAMERA_TAP }) {
+            ui.choice(g.label, Prefs.gestureKey(g.key), g.default.id, GestureAction.values().map { it.id to label(it) }) { chosen ->
                 if (chosen == GestureAction.LAUNCH_APP.id) {
-                    AppListActivity.open(ui.act, "single", Prefs.gestureAppKey(g.key), "App for ${g.label.lowercase()}")
+                    AppListActivity.open(ui.act, "single", Prefs.gestureAppKey(g.key), tr("App for %s", g.label.lowercase()))
                 }
             }
-            ui.valueRow("App to launch", "Used when the action is \"Launch an app\"",
-                { appLabel(ui, Prefs.get(ui.act).getString(Prefs.gestureAppKey(g.key), null)) }) {
-                AppListActivity.open(ui.act, "single", Prefs.gestureAppKey(g.key), "App for ${g.label.lowercase()}")
+        }
+        ui.note("Choosing \"Launch an app\" asks which app; choose it again to change the app. A double-tap action makes single taps wait about 0.2 s, so it's off by default.")
+        ui.toggle("Expand on touch", Prefs.TAP_ON_TOUCH, false,
+            "Expands the moment you touch the island instead of when you let go. Only when Tap is Expand and double tap is off.")
+
+        ui.section("On the camera")
+        val g = Gesture.CAMERA_TAP
+        ui.choice(g.label, Prefs.gestureKey(g.key), g.default.id,
+            GestureAction.values().filter { !it.needsActivity }.map { it.id to label(it) }) { chosen ->
+            if (chosen == GestureAction.LAUNCH_APP.id) {
+                AppListActivity.open(ui.act, "single", Prefs.gestureAppKey(g.key), tr("App for %s", g.label.lowercase()))
             }
         }
-        ui.spacer()
-        ui.note("Defaults: tap = expand, double tap = nothing, long press = open app, swipe left/right = previous/next track, swipe down = notification shade, swipe up = collapse/dismiss, tap on the camera = nothing. Tap outside the expanded island to collapse it.")
+        ui.note("With nothing on the island, an invisible target sits over the camera. While it has an action, touches there don't pass through (a swipe down from that spot, for example).")
     }
 }

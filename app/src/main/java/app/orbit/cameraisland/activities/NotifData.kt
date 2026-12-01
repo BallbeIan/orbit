@@ -1,5 +1,6 @@
 package app.orbit.cameraisland.activities
 
+import app.orbit.cameraisland.tr
 import android.app.Notification
 import android.content.Context
 import android.graphics.Color
@@ -62,7 +63,55 @@ class NotifData(private val ctx: Context, val sbn: StatusBarNotification, val im
         try { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
     }
 
-    val subtitle: String get() = (bigText.ifEmpty { text }).ifEmpty { subText }
+    /** One message of a chat notification (MessagingStyle). An empty sender is the user themself. */
+    class ChatMessage(val sender: String, val text: String)
+
+    /** The chat's messages, oldest first (WhatsApp, Telegram, Signal, ... keep the unread ones of one chat here). */
+    val messages: List<ChatMessage> by lazy {
+        val arr: Array<out android.os.Parcelable>? = try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) ex.getParcelableArray(Notification.EXTRA_MESSAGES, android.os.Parcelable::class.java)
+            else @Suppress("DEPRECATION") ex.getParcelableArray(Notification.EXTRA_MESSAGES)
+        } catch (_: Throwable) { null }
+        arr?.mapNotNull { p ->
+            val b = p as? Bundle ?: return@mapNotNull null
+            val t = b.getCharSequence("text")?.toString()?.trim().orEmpty()
+            if (t.isEmpty()) null else ChatMessage(senderOf(b), t)
+        } ?: emptyList()
+    }
+
+    private fun senderOf(b: Bundle): String {
+        b.getCharSequence("sender")?.toString()?.let { return it }
+        if (android.os.Build.VERSION.SDK_INT >= 28) try {
+            val person = if (android.os.Build.VERSION.SDK_INT >= 33) b.getParcelable("sender_person", android.app.Person::class.java)
+            else @Suppress("DEPRECATION") b.getParcelable<android.app.Person>("sender_person")
+            person?.name?.toString()?.let { return it }
+        } catch (_: Throwable) {}
+        return ""
+    }
+
+    /** Group chat, or a chat with more than one sender: each line then needs the sender's name. */
+    private val showSenders: Boolean by lazy {
+        (android.os.Build.VERSION.SDK_INT >= 28 && ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)) ||
+            messages.map { it.sender }.filter { it.isNotEmpty() }.distinct().size > 1
+    }
+
+    private fun line(m: ChatMessage): String = when {
+        m.sender.isEmpty() -> tr("You: %s", m.text)
+        showSenders -> "${m.sender}: ${m.text}"
+        else -> m.text
+    }
+
+    /** Everything to scroll through in the expanded view, oldest first; empty when there is only one message. */
+    val history: List<String> by lazy {
+        val lines = if (messages.isNotEmpty()) messages.takeLast(MAX_HISTORY).map { line(it) }
+        else ex.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.map { it.toString().trim() }?.filter { it.isNotEmpty() }
+            ?.takeLast(MAX_HISTORY).orEmpty()
+        if (lines.size > 1) lines else emptyList()
+    }
+
+    /** The newest message only for chats (the rest is in [history]); otherwise the full text. */
+    val subtitle: String get() = messages.lastOrNull()?.let { line(it) }
+        ?: (bigText.ifEmpty { text }).ifEmpty { subText }
 
     fun appIcon(): Drawable? = try { ctx.packageManager.getApplicationIcon(pkg) } catch (_: Exception) { null }
 
@@ -117,4 +166,8 @@ class NotifData(private val ctx: Context, val sbn: StatusBarNotification, val im
 
     /** The extra Samsung uses for a short description, e.g. "5 m / 10:05 PM". */
     val samsungSecondary: String get() = ex.getString("android.ongoingActivityNoti.secondaryInfo").orEmpty()
+
+    private companion object {
+        const val MAX_HISTORY = 30
+    }
 }

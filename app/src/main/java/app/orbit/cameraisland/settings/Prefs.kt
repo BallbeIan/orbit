@@ -47,6 +47,7 @@ object Prefs {
     const val WAKE_NOTIFS = "wake_for_notifications"   // old on/off switch, read only to migrate to WAKE_NOTIF_STYLE
     const val WAKE_NOTIF_STYLE = "wake_notif_style"   // off | screen | notification
     const val WAKE_SECONDS = "wake_seconds"           // "0" = the phone's own timeout
+    const val WAKE_ONLY_NOTIF = "wake_only_notification"
     const val HIDE_APPS = "hide_apps"              // string set
     const val HIDE_LANDSCAPE = "hide_landscape"
     const val SHOW_IN_FULLSCREEN = "show_in_fullscreen"   // default off: the island hides while an app is full screen
@@ -73,6 +74,7 @@ object Prefs {
     const val FULL_TARGET = "full_target"
 
     const val THEME = "app_theme"   // "light" / "dark"; unset = follow the system
+    const val LANGUAGE = "language"                // system | en | es
 
     // ---- System alerts ----
     const val VOLUME_REPLACE = "volume_replace_panel"

@@ -1,5 +1,6 @@
 package app.orbit.cameraisland.alerts
 
+import app.orbit.cameraisland.tr
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -134,10 +135,10 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
             netCallbacks += cb
         }
         watch(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR).build(),
-            AlertType.MOBILE_DATA, "Mobile data connected", "Mobile data lost")
+            AlertType.MOBILE_DATA, tr("Mobile data connected"), tr("Mobile data lost"))
         watch(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_VPN)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),
-            AlertType.VPN, "VPN connected", "VPN disconnected")
+            AlertType.VPN, tr("VPN connected"), tr("VPN disconnected"))
     }
 
     /** Tracks the current Wi-Fi network and its name; shared by the API-specific callbacks below. */
@@ -148,7 +149,7 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
         fun available(network: Network) {
             net = network
             if (!armed) return
-            handler.postDelayed({ if (net === network) flash(AlertType.WIFI, "Wi-Fi connected", name ?: "") }, 700)
+            handler.postDelayed({ if (net === network) flash(AlertType.WIFI, tr("Wi-Fi connected"), name ?: "") }, 700)
         }
 
         fun capabilities(caps: NetworkCapabilities) {
@@ -160,7 +161,7 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
         fun lost(network: Network) {
             if (network !== net) return
             net = null
-            flash(AlertType.WIFI, "Wi-Fi disconnected", name ?: "")
+            flash(AlertType.WIFI, tr("Wi-Fi disconnected"), name ?: "")
             name = null
         }
     }
@@ -202,18 +203,18 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
         // Hotspot (hidden but long-stable broadcast)
         receiver("android.net.wifi.WIFI_AP_STATE_CHANGED") {
             when (it.getIntExtra("wifi_state", -1)) {
-                13 -> flash(AlertType.HOTSPOT, "Hotspot on")
-                11 -> flash(AlertType.HOTSPOT, "Hotspot off")
+                13 -> flash(AlertType.HOTSPOT, tr("Hotspot on"))
+                11 -> flash(AlertType.HOTSPOT, tr("Hotspot off"))
             }
         }
 
         // Next alarm
         receiver(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED) {
             val next = ctx.getSystemService(AlarmManager::class.java).nextAlarmClock
-            if (next == null) Alerts.flash(ctx, AlertType.ALARM_SET, "Alarm cleared")
+            if (next == null) Alerts.flash(ctx, AlertType.ALARM_SET, tr("Alarm cleared"))
             else {
                 val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), if (DateFormat.is24HourFormat(ctx)) "EEE Hm" else "EEE hm")
-                Alerts.flash(ctx, AlertType.ALARM_SET, "Alarm set", SimpleDateFormat(pattern, Locale.getDefault()).format(Date(next.triggerTime)))
+                Alerts.flash(ctx, AlertType.ALARM_SET, tr("Alarm set"), SimpleDateFormat(pattern, Locale.getDefault()).format(Date(next.triggerTime)))
             }
         }
 
@@ -226,53 +227,53 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
         // Ringer mode
         receiver(AudioManager.RINGER_MODE_CHANGED_ACTION) {
             when (am.ringerMode) {
-                AudioManager.RINGER_MODE_NORMAL -> flash(AlertType.RINGER, "Ring", "Sound on")
-                AudioManager.RINGER_MODE_VIBRATE -> flash(AlertType.RINGER, "Vibrate", "Sound off")
-                AudioManager.RINGER_MODE_SILENT -> flash(AlertType.RINGER, "Silent", "Sound and vibration off")
+                AudioManager.RINGER_MODE_NORMAL -> flash(AlertType.RINGER, tr("Ring"), tr("Sound on"))
+                AudioManager.RINGER_MODE_VIBRATE -> flash(AlertType.RINGER, tr("Vibrate"), tr("Sound off"))
+                AudioManager.RINGER_MODE_SILENT -> flash(AlertType.RINGER, tr("Silent"), tr("Sound and vibration off"))
             }
         }
 
         // Do Not Disturb
         receiver(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED) {
             when (nm.currentInterruptionFilter) {
-                NotificationManager.INTERRUPTION_FILTER_ALL -> flash(AlertType.DND, "Do Not Disturb off")
+                NotificationManager.INTERRUPTION_FILTER_ALL -> flash(AlertType.DND, tr("Do Not Disturb off"))
                 NotificationManager.INTERRUPTION_FILTER_UNKNOWN -> {}
-                else -> flash(AlertType.DND, "Do Not Disturb on")
+                else -> flash(AlertType.DND, tr("Do Not Disturb on"))
             }
         }
 
         // Airplane / NFC
         receiver(Intent.ACTION_AIRPLANE_MODE_CHANGED) {
-            flash(AlertType.AIRPLANE, if (it.getBooleanExtra("state", false)) "Airplane mode on" else "Airplane mode off")
+            flash(AlertType.AIRPLANE, if (it.getBooleanExtra("state", false)) tr("Airplane mode on") else tr("Airplane mode off"))
         }
         receiver("android.nfc.action.ADAPTER_STATE_CHANGED") {
             when (it.getIntExtra("android.nfc.extra.ADAPTER_STATE", -1)) {
-                3 -> flash(AlertType.NFC, "NFC on")
-                1 -> flash(AlertType.NFC, "NFC off")
+                3 -> flash(AlertType.NFC, tr("NFC on"))
+                1 -> flash(AlertType.NFC, tr("NFC off"))
             }
         }
     }
 
     private fun announceBluetooth(dev: BluetoothDevice, connected: Boolean) {
-        val name = try { dev.name } catch (_: SecurityException) { null } ?: "Bluetooth device"
+        val name = try { dev.name } catch (_: SecurityException) { null } ?: tr("Bluetooth device")
         val audio = try { dev.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.AUDIO_VIDEO } catch (_: SecurityException) { false }
         val battery = try {
             (dev.javaClass.getMethod("getBatteryLevel").invoke(dev) as? Int)?.takeIf { it in 0..100 }
         } catch (_: Throwable) { null }
-        val sub = if (connected) (battery?.let { "$it% battery" } ?: "Connected") else "Disconnected"
+        val sub = if (connected) (battery?.let { tr("%d%% battery", it) } ?: tr("Connected")) else tr("Disconnected")
         Alerts.flash(ctx, AlertType.BLUETOOTH, name, sub, smartIcon = if (audio) Icon.HEADPHONES else Icon.BLUETOOTH)
     }
 
     // ================= Volume slider =================
 
     private fun streamLabel(s: Int) = when (s) {
-        AudioManager.STREAM_MUSIC -> "Media"
-        AudioManager.STREAM_RING -> "Ring"
-        AudioManager.STREAM_ALARM -> "Alarm"
-        AudioManager.STREAM_VOICE_CALL -> "Call"
-        AudioManager.STREAM_NOTIFICATION -> "Notification"
-        AudioManager.STREAM_SYSTEM -> "System"
-        else -> "Bluetooth call"
+        AudioManager.STREAM_MUSIC -> tr("Media")
+        AudioManager.STREAM_RING -> tr("Ring")
+        AudioManager.STREAM_ALARM -> tr("Alarm")
+        AudioManager.STREAM_VOICE_CALL -> tr("Call")
+        AudioManager.STREAM_NOTIFICATION -> tr("Notification")
+        AudioManager.STREAM_SYSTEM -> tr("System")
+        else -> tr("Bluetooth call")
     }
 
     private fun showVolume(stream: Int) {
@@ -304,7 +305,7 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
     private fun registerTorch() {
         val cb = object : CameraManager.TorchCallback() {
             override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
-                flash(AlertType.FLASHLIGHT, if (enabled) "Flashlight on" else "Flashlight off")
+                flash(AlertType.FLASHLIGHT, if (enabled) tr("Flashlight on") else tr("Flashlight off"))
             }
         }
         camera.registerTorchCallback(cb, handler)
@@ -330,7 +331,7 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
 
     private fun cameraIndicator() {
         val pkg = camPackage
-        Alerts.indicator(ctx, AlertType.CAMERA, camActive && pkg != ctx.packageName, "Camera in use", appLabel(pkg) ?: "")
+        Alerts.indicator(ctx, AlertType.CAMERA, camActive && pkg != ctx.packageName, tr("Camera in use"), appLabel(pkg) ?: "")
     }
 
     private fun registerMic() {
@@ -352,7 +353,7 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
     }
 
     private fun micIndicator() {
-        Alerts.indicator(ctx, AlertType.MIC, micActive && micApp != ctx.packageName, "Microphone in use", appLabel(micApp) ?: "")
+        Alerts.indicator(ctx, AlertType.MIC, micActive && micApp != ctx.packageName, tr("Microphone in use"), appLabel(micApp) ?: "")
     }
 
     /** Android 15+: tells us when this app's windows are being recorded; older: system notification (see ScreenRecordTracker). */
@@ -375,11 +376,11 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
     }
 
     private fun screenRecIndicator() {
-        Alerts.indicator(ctx, AlertType.SCREEN_REC, screenRecording || ScreenRecordTracker.active, "Recording screen", "", timerBase = if (ScreenRecordTracker.active) ScreenRecordTracker.start else recStart)
+        Alerts.indicator(ctx, AlertType.SCREEN_REC, screenRecording || ScreenRecordTracker.active, tr("Recording screen"), "", timerBase = if (ScreenRecordTracker.active) ScreenRecordTracker.start else recStart)
     }
 
     companion object {
         /** Settings "preview" button. */
-        fun preview(ctx: Context, t: AlertType) = Alerts.flash(ctx, t, t.label.substringBefore(" ("), "Preview", force = true)
+        fun preview(ctx: Context, t: AlertType) = Alerts.flash(ctx, t, t.label.substringBefore(" ("), tr("Preview"), force = true)
     }
 }
