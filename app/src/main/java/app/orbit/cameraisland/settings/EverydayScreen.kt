@@ -12,7 +12,12 @@ object EverydayScreen {
 
         ui.section("Screen off")
         ui.toggle("Wake screen for calls", Prefs.WAKE_CALLS, true, "Turns the screen on when a call comes in so you can answer from the island.")
-        ui.toggle("Wake screen for notifications", Prefs.WAKE_NOTIFS, true, "Briefly turns the screen on to show new notifications. Uses a little extra battery.")
+        ui.choice("Wake screen for notifications", Prefs.WAKE_NOTIF_STYLE, Prefs.wakeStyle(ui.prefs), listOf(
+            "off" to "Off", "screen" to "Whole screen", "notification" to "Notification only"))
+        ui.choice("Screen stays on for", Prefs.WAKE_SECONDS, "0", listOf(
+            "0" to "Phone's default", "5" to "5 seconds", "10" to "10 seconds", "15" to "15 seconds",
+            "30" to "30 seconds", "60" to "1 minute"))
+        ui.note("Whole screen: the lock screen lights up with the island on top. Notification only: the rest of the screen stays black, so only the notification shows; tap the black area to see the lock screen. If you don't unlock or touch the island, the screen turns off again after the time above (needs the accessibility service; \"Phone's default\" leaves that to the phone, and Notification only then uses ${app.orbit.cameraisland.WakeActivity.DEFAULT_COVER_SECONDS} seconds). Uses a little extra battery.")
 
         ui.section("Hide automatically")
         ui.toggle("Show in full screen", Prefs.SHOW_IN_FULLSCREEN, false,

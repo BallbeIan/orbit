@@ -73,6 +73,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
             when (i.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     screenOn = false; panelOpen = false; overlay?.setPaused(true)
+                    handler.removeCallbacks(wakeOff)
                     creditShownTime()
                 }
                 Intent.ACTION_SCREEN_ON -> {
@@ -80,6 +81,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
                     primarySince = SystemClock.uptimeMillis()   // time with the screen off doesn't count as shown
                     releaseParked()
                 }
+                Intent.ACTION_USER_PRESENT -> cancelWakeScreenOff()   // unlocked: leave the screen on
             }
             recompute()
         }
@@ -187,27 +189,63 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
         }
     }
 
-    /** Turns the screen on for a new call / notification so the island can be seen while the phone is off. */
+    /** The black "Notification only" cover is up (the island must show even with "Hide on the lock screen"). */
+    var wakeCover = false
+        set(v) { field = v; recompute() }
+
+    private val wakeOff = Runnable { wakeTimeUp() }
+    /** Set when the user unlocks or touches the island after a wake: the screen is then left on. */
+    private var wakeOffCancelled = false
+
+    /**
+     * Turns the screen on for a new call / notification so the island can be seen while the phone is off.
+     * Notifications follow "Wake screen for notifications" (off / whole screen / notification only) and
+     * "Screen stays on for"; calls keep the phone's own timeout, as the call screen takes over anyway.
+     */
     @Suppress("DEPRECATION")
     private fun wakeScreenFor(a: IslandActivity) {
         if (screenOn || !enabled) return
         val call = a.type == ActivityType.CALL
-        val wanted = if (call) prefs.getBoolean(Prefs.WAKE_CALLS, true)
-        else a.id.startsWith("n:") && prefs.getBoolean(Prefs.WAKE_NOTIFS, true)
-        if (!wanted) return
-        try {
-            val pm = app.getSystemService(PowerManager::class.java)
+        val style = when {
+            call -> if (prefs.getBoolean(Prefs.WAKE_CALLS, true)) "screen" else "off"
+            a.id.startsWith("n:") -> Prefs.wakeStyle(prefs)
+            else -> "off"
+        }
+        if (style == "off") return
+        val secs = if (call) 0 else Prefs.wakeSeconds(prefs)
+        wakeOffCancelled = false
+        val pm = app.getSystemService(PowerManager::class.java)
+        fun wholeScreen() { try {
             val lock = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "orbit:alert")
-            lock.acquire(if (call) 30_000L else 6_000L)
+            lock.acquire(if (call) 30_000L else if (secs > 0) secs * 1000L else 6_000L)
             // newer Android versions may ignore ACQUIRE_CAUSES_WAKEUP; if the screen is still off, use a turnScreenOn activity
             handler.postDelayed({
-                if (!pm.isInteractive) try {
-                    app.startActivity(Intent(app, WakeActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
-                } catch (_: Exception) {}
+                if (!pm.isInteractive) try { WakeActivity.start(app, cover = false) } catch (_: Exception) {}
             }, 400)
-        } catch (_: Exception) {}
+            if (secs > 0) { handler.removeCallbacks(wakeOff); handler.postDelayed(wakeOff, secs * 1000L) }
+        } catch (_: Exception) {} }
+
+        if (style == "notification") {
+            // the cover ends itself after the time; if Android doesn't let it start, light the whole screen instead
+            try { WakeActivity.start(app, cover = true, seconds = if (secs > 0) secs else WakeActivity.DEFAULT_COVER_SECONDS) }
+            catch (_: Exception) { wholeScreen(); return }
+            handler.postDelayed({ if (!pm.isInteractive) wholeScreen() }, 600)
+        } else wholeScreen()
     }
+
+    /**
+     * The "Screen stays on for" time is over: turn the screen off again, unless the phone was unlocked or the island
+     * touched in the meantime (both cancel this). Needs the accessibility service (lock-screen action, Android 9+).
+     */
+    fun wakeTimeUp() {
+        handler.removeCallbacks(wakeOff)
+        if (!screenOn || wakeOffCancelled) return
+        if (!app.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
+        if (android.os.Build.VERSION.SDK_INT >= 28) a11y?.performGlobalAction(8 /* GLOBAL_ACTION_LOCK_SCREEN */)
+    }
+
+    /** The user is using the phone: leave the screen on. */
+    fun cancelWakeScreenOff() { wakeOffCancelled = true; handler.removeCallbacks(wakeOff) }
 
     fun remove(id: String) {
         if (Looper.myLooper() != Looper.getMainLooper()) { handler.post { remove(id) }; return }
@@ -392,7 +430,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
         if (!enabled || !screenOn || panelOpen) return false
         if (fullscreen && !prefs.getBoolean(Prefs.SHOW_IN_FULLSCREEN, false) && !hasAlertShowing() && !notificationShowing()) return false
         if (prefs.getBoolean(Prefs.SCHEDULE_ON, false) && !inSchedule()) return false
-        if (prefs.getBoolean(Prefs.HIDE_LOCK, false) && !hasAlertShowing() &&
+        if (prefs.getBoolean(Prefs.HIDE_LOCK, false) && !hasAlertShowing() && !wakeCover &&
             app.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return false
         val fg = foregroundPkg
         if (fg != null && prefs.getStringSet(Prefs.HIDE_APPS, emptySet())?.contains(fg) == true) return false
@@ -485,6 +523,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
     // ================= Gestures & media pass-through =================
 
     fun onGesture(g: Gesture) {
+        cancelWakeScreenOff()   // touching the island counts as using the phone
         val primary = primaryId?.let { acts[it] }
         // a tap on the always-on idle pill is a tap on the camera: nothing is showing
         val gesture = if (g == Gesture.TAP && primaryId == "idle") Gesture.CAMERA_TAP else g

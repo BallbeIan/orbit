@@ -44,7 +44,9 @@ object Prefs {
     const val SCHEDULE_END = "schedule_end_min"
     const val HIDE_LOCK = "hide_on_lock"
     const val WAKE_CALLS = "wake_for_calls"
-    const val WAKE_NOTIFS = "wake_for_notifications"
+    const val WAKE_NOTIFS = "wake_for_notifications"   // old on/off switch, read only to migrate to WAKE_NOTIF_STYLE
+    const val WAKE_NOTIF_STYLE = "wake_notif_style"   // off | screen | notification
+    const val WAKE_SECONDS = "wake_seconds"           // "0" = the phone's own timeout
     const val HIDE_APPS = "hide_apps"              // string set
     const val HIDE_LANDSCAPE = "hide_landscape"
     const val SHOW_IN_FULLSCREEN = "show_in_fullscreen"   // default off: the island hides while an app is full screen
@@ -82,4 +84,11 @@ object Prefs {
     fun gestureAppKey(g: String) = "gesture_${g}_app"
 
     fun get(c: Context): SharedPreferences = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+
+    /** How a notification wakes the screen; falls back to the old on/off switch for people who changed it. */
+    fun wakeStyle(p: SharedPreferences): String =
+        p.getString(WAKE_NOTIF_STYLE, null) ?: if (p.getBoolean(WAKE_NOTIFS, true)) "screen" else "off"
+
+    /** Seconds the screen stays on after a notification wakes it; 0 = the phone's own timeout. */
+    fun wakeSeconds(p: SharedPreferences): Int = p.getString(WAKE_SECONDS, "0")?.toIntOrNull() ?: 0
 }

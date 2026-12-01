@@ -265,7 +265,8 @@ class UiKit(val act: Activity, title: String? = null, val embedded: Boolean = fa
             val inner = r - act.dp(if (chosen) 5f else 2f)
             p.style = Paint.Style.FILL; p.color = color
             // 0 = "automatic" (use the activity's colour), shown as a colour wheel
-            if (color == 0) p.shader = android.graphics.SweepGradient(cx, cy, AUTO_WHEEL, null)
+            // a shader is drawn with the paint's alpha, so the paint must be opaque (colour 0 is fully transparent)
+            if (color == 0) { p.color = Color.BLACK; p.shader = android.graphics.SweepGradient(cx, cy, AUTO_WHEEL, null) }
             c.drawCircle(cx, cy, inner, p); p.shader = null
             // hairline so black / white dots stay visible on either background
             p.style = Paint.Style.STROKE; p.strokeWidth = act.dp(1f); p.color = Color.argb(60, 128, 128, 128); c.drawCircle(cx, cy, inner, p)

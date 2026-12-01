@@ -617,27 +617,6 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
     private fun accentOf(a: IslandActivity): Int =
         if (sp.bool(Prefs.WALLPAPER_ACCENT, false)) wallpaperAccent ?: a.accent else a.accent
 
-    /**
-     * Colour of the glow. A grey or white accent (the idle pill, some notifications) gives almost no glow, so on the
-     * small pill it falls back to Orbit's blue (when [Prefs.PILL_GRADIENT] is on): the gradient is then always visible.
-     */
-    private fun alwaysGradient() = sp.bool(Prefs.PILL_GRADIENT, true)
-
-    private fun auraColor(a: IslandActivity): Int {
-        val accent = accentOf(a)
-        if (mode != Mode.COLLAPSED || !alwaysGradient()) return accent
-        val picked = sp.int(Prefs.PILL_GRADIENT_COLOR, 0)
-        val base = if (picked != 0) picked else {
-            val hsv = FloatArray(3); Color.colorToHSV(accent, hsv)
-            // dark album art would give a near-black glow, so lift it to a visible brightness
-            if (hsv[1] < 0.25f) Color.rgb(10, 132, 255) else { hsv[2] = maxOf(hsv[2], 0.8f); Color.HSVToColor(hsv) }
-        }
-        // brightness: below 100% mixes towards black, above towards white
-        val b = sp.int(Prefs.PILL_GRADIENT_BRIGHTNESS, 100) / 100f
-        return if (b < 1f) mix(base, Color.BLACK, 1f - b)
-        else mix(base, Color.WHITE, (b - 1f).coerceAtMost(1f))
-    }
-
     private fun strokeColor(a: IslandActivity?): Int =
         if (sp.str(Prefs.OUTLINE, "none") == "accent" && a != null) accentOf(a) else 0
 
@@ -675,18 +654,9 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         val prev = mode
         val p = primary ?: run { releaseWindow(); return }
         mode = m
-        // with PILL_GRADIENT on, the small pill always carries the gradient, including when it is idle
-        val custom = m == Mode.COLLAPSED && alwaysGradient()
-        aura.scaleBySaturation = !custom
-        aura.wide = custom
-        aura.fadeIntensity(when {
-            custom -> sp.int(Prefs.PILL_GRADIENT_STRENGTH, 50) / 100f
-            p.type == ActivityType.IDLE -> 0f
-            m == Mode.COLLAPSED -> 0.28f
-            else -> 0.36f
-        },
+        // the small pill can always carry the gradient, including when it is idle (see PillGradient)
+        PillGradient.apply(aura, sp, accentOf(p), small = m == Mode.COLLAPSED, idle = p.type == ActivityType.IDLE,
             animate = prev != Mode.HIDDEN && !hiding)
-        aura.setAccent(auraColor(p), animate = prev != Mode.HIDDEN && !hiding)
         if (prev == Mode.EXPANDED && m != Mode.EXPANDED) setFocusable(false)
         if (prev != m) {
             IslandController.onOverlayExpanded(p.id, m == Mode.EXPANDED, byUser)
@@ -733,6 +703,9 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         val tr = radiusFor(m, h)
 
         anim?.cancel()
+        // The glow only fades in while appearing from the camera. Any other morph starts it fully visible: a morph that
+        // interrupts an appearing one would otherwise leave it stuck part-way (often invisible) for good.
+        if (!fromHidden) aura.alpha = 1f
         // keep the window steady for the whole morph: big enough for both the start and the end shape
         holdWindow(curW + curL + curRt, tw + tl + tr2, max(curH, th))
         // Apple-style: a soft spring where the leading dimension (width when opening, height when closing)
@@ -766,9 +739,10 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
             }
             addListener(object : AnimatorListenerAdapter() {
                 private var cancelled = false
-                override fun onAnimationCancel(an: Animator) { cancelled = true }
+                // never leave the glow half-faded (a hide that cancels this fades it out again itself)
+                override fun onAnimationCancel(an: Animator) { cancelled = true; aura.alpha = 1f }
                 // a cancelled morph is replaced by a new one that holds the window itself
-                override fun onAnimationEnd(an: Animator) { if (!cancelled) releaseWindow() }
+                override fun onAnimationEnd(an: Animator) { aura.alpha = 1f; if (!cancelled) releaseWindow() }
             })
             start()
         }
@@ -1147,7 +1121,8 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         val accent = accentOf(p)
         val inset = topInset()
         banner.setCamera(cutoutHalf, inset); mediaExp.setTopInset(inset); genericExp.setCamera(cutoutHalf, inset)
-        aura.setAccent(auraColor(p), animate = attached && mode != Mode.HIDDEN && !hiding)
+        PillGradient.apply(aura, sp, accent, small = mode == Mode.COLLAPSED, idle = p.type == ActivityType.IDLE,
+            animate = attached && mode != Mode.HIDDEN && !hiding)
         collapsed.bind(p, accent, dots)
         banner.bind(p, accent)
         if (p.kind == Kind.MEDIA) mediaExp.bind(p, accent) else genericExp.bind(p, accent)

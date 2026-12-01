@@ -15,6 +15,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.TextView
+import app.orbit.cameraisland.settings.Prefs
+import app.orbit.cameraisland.settings.ScreenPrefs
 
 /**
  * The island's surface treatment. Sits behind all content: a soft glow of the activity's accent colour that spills in
@@ -96,6 +98,43 @@ class AuraView(ctx: Context) : View(ctx) {
         val inset = edge.strokeWidth / 2f
         rect.set(inset, inset, w - inset, h - inset)
         c.drawRoundRect(rect, maxOf(0f, radius - inset), maxOf(0f, radius - inset), edge)
+    }
+}
+
+/**
+ * The small-pill gradient (Appearance → Colour: "Always show the colour gradient on the small pill" and its colour,
+ * strength and brightness). One place, used by the real island and by the settings preview, so they always match.
+ */
+object PillGradient {
+    fun enabled(sp: ScreenPrefs) = sp.bool(Prefs.PILL_GRADIENT, true)
+
+    /**
+     * Colour on the small pill: the picked colour, or the activity's own. A grey or white accent (the idle pill, some
+     * notifications) would give almost no glow, so it becomes Orbit's blue; dark album art is lifted to a visible
+     * brightness. Then the brightness setting: below 100% mixes towards black, above towards white.
+     */
+    fun color(sp: ScreenPrefs, accent: Int): Int {
+        val picked = sp.int(Prefs.PILL_GRADIENT_COLOR, 0)
+        val base = if (picked != 0) picked else {
+            val hsv = FloatArray(3); Color.colorToHSV(accent, hsv)
+            if (hsv[1] < 0.25f) Color.rgb(10, 132, 255) else { hsv[2] = maxOf(hsv[2], 0.8f); Color.HSVToColor(hsv) }
+        }
+        val b = sp.int(Prefs.PILL_GRADIENT_BRIGHTNESS, 100) / 100f
+        return if (b < 1f) mix(base, Color.BLACK, 1f - b) else mix(base, Color.WHITE, (b - 1f).coerceAtMost(1f))
+    }
+
+    /** Sets [aura] up for a pill showing [accent]: [small] = the collapsed pill, [idle] = nothing is happening. */
+    fun apply(aura: AuraView, sp: ScreenPrefs, accent: Int, small: Boolean, idle: Boolean, animate: Boolean) {
+        val custom = small && enabled(sp)
+        aura.scaleBySaturation = !custom
+        aura.wide = custom
+        aura.fadeIntensity(when {
+            custom -> sp.int(Prefs.PILL_GRADIENT_STRENGTH, 50) / 100f
+            idle -> 0f
+            small -> 0.28f
+            else -> 0.36f
+        }, animate)
+        aura.setAccent(if (custom) color(sp, accent) else accent, animate)
     }
 }
 

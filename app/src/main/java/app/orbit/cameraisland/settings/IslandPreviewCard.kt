@@ -28,6 +28,7 @@ import android.widget.TextView
 import app.orbit.cameraisland.island.ActionButton
 import app.orbit.cameraisland.island.ActivityType
 import app.orbit.cameraisland.island.AuraView
+import app.orbit.cameraisland.island.PillGradient
 import app.orbit.cameraisland.island.BannerView
 import app.orbit.cameraisland.island.BatteryDrawable
 import app.orbit.cameraisland.island.CollapsedView
@@ -258,8 +259,7 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
             Demo.MUSIC_OPEN -> { mediaExp.setTopInset(0); mediaExp.bind(a, a.accent) }
             Demo.TIMER -> { genericExp.setCamera(0, inset); genericExp.bind(a, a.accent) }
         }
-        aura.setAccent(a.accent, started)
-        aura.fadeIntensity(if (d == Demo.MUSIC_PILL) 0.28f else 0.36f, started)
+        PillGradient.apply(aura, sp, a.accent, small = d == Demo.MUSIC_PILL, idle = false, animate = started)
     }
 
     // ---------------- geometry ----------------
@@ -375,6 +375,8 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
             pill.elevation = act.dp(10f)
             if (Build.VERSION.SDK_INT >= 28) { pill.outlineAmbientShadowColor = accent; pill.outlineSpotShadowColor = accent }
         } else pill.elevation = 0f
+        // gradient settings show straight away on the small-pill demo
+        if (::current.isInitialized) PillGradient.apply(aura, sp, current.accent, small = demo == Demo.MUSIC_PILL, idle = false, animate = false)
     }
 
     override fun onMeasure(w: Int, h: Int) {
