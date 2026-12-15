@@ -8,6 +8,8 @@ import app.orbit.cameraisland.island.Icon
 object AlertsScreen {
     fun build(ui: UiKit) {
         ui.note("Each alert appears briefly on the island. Choose which ones to show and how they look. Tap Preview to see one.")
+        ui.toggle("Small pill for alerts", Prefs.ALERT_SMALL, false,
+            "Alerts use the small pill: the icon on one side of the camera and a short label on the other, instead of the wider banner. The volume slider keeps its own size.")
         ui.section("Volume")
         ui.toggle("Replace the system volume panel", Prefs.VOLUME_REPLACE, false,
             "Volume keys adjust the volume silently and the island shows the slider. Needs the accessibility service; off = the island slider shows alongside the system panel.")

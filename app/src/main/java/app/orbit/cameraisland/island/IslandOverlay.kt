@@ -260,6 +260,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
     }
 
     private fun entryMode(p: IslandActivity, announce: Boolean): Mode {
+        if (p.compact) return Mode.COLLAPSED
         if (announce) {
             return when (p.presentation) {
                 Presentation.EXPANDED -> Mode.EXPANDED

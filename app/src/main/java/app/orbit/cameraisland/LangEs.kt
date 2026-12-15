@@ -119,6 +119,11 @@ internal val ES: Map<String, String> = mapOf(
     "Peek" to "Aviso",
     "Live" to "En vivo",
     "Off" to "Desactivado",
+    "On" to "Activado",
+    "Cleared" to "Borrada",
+    "Small pill for alerts" to "Píldora pequeña para alertas",
+    "Alerts use the small pill: the icon on one side of the camera and a short label on the other, instead of the wider banner. The volume slider keeps its own size." to
+        "Las alertas usan la píldora pequeña: el icono a un lado de la cámara y una etiqueta corta al otro, en lugar del banner más ancho. El control de volumen mantiene su tamaño.",
     "Hidden" to "Oculta",
 
     // ---- Music ----

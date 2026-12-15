@@ -61,7 +61,7 @@ object Alerts {
     /** A short banner. [force] bypasses the enable toggle (settings preview). */
     fun flash(
         ctx: Context, t: AlertType, title: String, subtitle: String = "", smartIcon: Icon? = null,
-        id: String = "alert:${t.key}", ms: Long = 2800, force: Boolean = false,
+        id: String = "alert:${t.key}", ms: Long = 2800, force: Boolean = false, short: String? = null,
     ) {
         if (!force && !enabled(ctx, t)) return
         val ic = icon(ctx, t, smartIcon)
@@ -73,6 +73,12 @@ object Alerts {
         a.icon = { IconDrawable(ic, col) }
         a.transientMs = ms
         a.presentation = Presentation.BANNER
+        if (Prefs.get(ctx).getBoolean(Prefs.ALERT_SMALL, false)) {
+            // small pill: the icon on one side of the camera, a short label on the other
+            a.compact = true
+            a.presentation = Presentation.COLLAPSED
+            a.trailing = Trailing.Label(short ?: title)
+        }
         a.anim = anim(ctx, t)
         a.expandable = false
         IslandController.post(a, announce = true)
@@ -96,6 +102,7 @@ object Alerts {
         a.anim = anim(ctx, t)
         val first = IslandController.get(id) == null
         a.presentation = Presentation.BANNER
+        if (Prefs.get(ctx).getBoolean(Prefs.ALERT_SMALL, false)) { a.compact = true; a.presentation = Presentation.COLLAPSED }
         IslandController.post(a, announce = first)
     }
 }

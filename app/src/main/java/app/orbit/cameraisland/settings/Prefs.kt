@@ -50,6 +50,7 @@ object Prefs {
     const val WAKE_ONLY_NOTIF = "wake_only_notification"
     const val HIDE_APPS = "hide_apps"              // string set
     const val HIDE_LANDSCAPE = "hide_landscape"
+    const val ALERT_SMALL = "alert_small_pill"   // default off: system alerts use the small pill (icon | short label) instead of the banner
     const val SHOW_IN_FULLSCREEN = "show_in_fullscreen"   // default off: the island hides while an app is full screen
     const val NOTIFS_IN_FULLSCREEN = "notifs_in_fullscreen" // default on: new notifications still peek in over a full-screen app
 

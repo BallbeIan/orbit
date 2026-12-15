@@ -70,6 +70,8 @@ class IslandActivity(val id: String, val type: ActivityType) {
     /** > 0: removed automatically after this long (and shown as a banner meanwhile). */
     var transientMs: Long = 0
     var presentation: Presentation = Presentation.COLLAPSED
+    /** true = shown as the small pill even while transient (icon on one side of the camera, [trailing] on the other). */
+    var compact = false
     /** How long a banner stays before shrinking to the collapsed pill (persistent activities only). */
     var bannerMs: Long = 3500
     var anim: AnimStyle = AnimStyle.POP

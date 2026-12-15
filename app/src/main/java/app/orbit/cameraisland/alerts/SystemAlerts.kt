@@ -105,8 +105,8 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
     private inline fun safe(block: () -> Unit) { try { block() } catch (_: Throwable) {} }
 
     /** A banner alert, but only once the start-up grace period is over (so existing state isn't announced). */
-    private fun flash(t: AlertType, title: String, subtitle: String = "") {
-        if (armed) Alerts.flash(ctx, t, title, subtitle)
+    private fun flash(t: AlertType, title: String, subtitle: String = "", short: String? = null) {
+        if (armed) Alerts.flash(ctx, t, title, subtitle, short = short)
     }
 
     private fun receiver(vararg actions: String, onReceive: (Intent) -> Unit) {
@@ -128,8 +128,8 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
         fun watch(request: NetworkRequest, type: AlertType, up: String, down: String) {
             var net: Network? = null
             val cb = object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) { net = network; flash(type, up) }
-                override fun onLost(network: Network) { if (network === net) { net = null; flash(type, down) } }
+                override fun onAvailable(network: Network) { net = network; flash(type, up, short = tr("Connected")) }
+                override fun onLost(network: Network) { if (network === net) { net = null; flash(type, down, short = tr("Disconnected")) } }
             }
             cm.registerNetworkCallback(request, cb, handler)
             netCallbacks += cb
@@ -149,7 +149,7 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
         fun available(network: Network) {
             net = network
             if (!armed) return
-            handler.postDelayed({ if (net === network) flash(AlertType.WIFI, tr("Wi-Fi connected"), name ?: "") }, 700)
+            handler.postDelayed({ if (net === network) flash(AlertType.WIFI, tr("Wi-Fi connected"), name ?: "", short = name ?: tr("Connected")) }, 700)
         }
 
         fun capabilities(caps: NetworkCapabilities) {
@@ -161,7 +161,7 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
         fun lost(network: Network) {
             if (network !== net) return
             net = null
-            flash(AlertType.WIFI, tr("Wi-Fi disconnected"), name ?: "")
+            flash(AlertType.WIFI, tr("Wi-Fi disconnected"), name ?: "", short = tr("Disconnected"))
             name = null
         }
     }
@@ -203,18 +203,19 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
         // Hotspot (hidden but long-stable broadcast)
         receiver("android.net.wifi.WIFI_AP_STATE_CHANGED") {
             when (it.getIntExtra("wifi_state", -1)) {
-                13 -> flash(AlertType.HOTSPOT, tr("Hotspot on"))
-                11 -> flash(AlertType.HOTSPOT, tr("Hotspot off"))
+                13 -> flash(AlertType.HOTSPOT, tr("Hotspot on"), short = tr("On"))
+                11 -> flash(AlertType.HOTSPOT, tr("Hotspot off"), short = tr("Off"))
             }
         }
 
         // Next alarm
         receiver(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED) {
             val next = ctx.getSystemService(AlarmManager::class.java).nextAlarmClock
-            if (next == null) Alerts.flash(ctx, AlertType.ALARM_SET, tr("Alarm cleared"))
+            if (next == null) Alerts.flash(ctx, AlertType.ALARM_SET, tr("Alarm cleared"), short = tr("Cleared"))
             else {
                 val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), if (DateFormat.is24HourFormat(ctx)) "EEE Hm" else "EEE hm")
-                Alerts.flash(ctx, AlertType.ALARM_SET, tr("Alarm set"), SimpleDateFormat(pattern, Locale.getDefault()).format(Date(next.triggerTime)))
+                Alerts.flash(ctx, AlertType.ALARM_SET, tr("Alarm set"), SimpleDateFormat(pattern, Locale.getDefault()).format(Date(next.triggerTime)),
+                    short = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(next.triggerTime)))
             }
         }
 
@@ -227,7 +228,7 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
         // Ringer mode
         receiver(AudioManager.RINGER_MODE_CHANGED_ACTION) {
             when (am.ringerMode) {
-                AudioManager.RINGER_MODE_NORMAL -> flash(AlertType.RINGER, tr("Ring"), tr("Sound on"))
+                AudioManager.RINGER_MODE_NORMAL -> flash(AlertType.RINGER, tr("Ring"), tr("Sound on"), short = tr("Ring"))
                 AudioManager.RINGER_MODE_VIBRATE -> flash(AlertType.RINGER, tr("Vibrate"), tr("Sound off"))
                 AudioManager.RINGER_MODE_SILENT -> flash(AlertType.RINGER, tr("Silent"), tr("Sound and vibration off"))
             }
@@ -236,20 +237,21 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
         // Do Not Disturb
         receiver(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED) {
             when (nm.currentInterruptionFilter) {
-                NotificationManager.INTERRUPTION_FILTER_ALL -> flash(AlertType.DND, tr("Do Not Disturb off"))
+                NotificationManager.INTERRUPTION_FILTER_ALL -> flash(AlertType.DND, tr("Do Not Disturb off"), short = tr("Off"))
                 NotificationManager.INTERRUPTION_FILTER_UNKNOWN -> {}
-                else -> flash(AlertType.DND, tr("Do Not Disturb on"))
+                else -> flash(AlertType.DND, tr("Do Not Disturb on"), short = tr("On"))
             }
         }
 
         // Airplane / NFC
         receiver(Intent.ACTION_AIRPLANE_MODE_CHANGED) {
-            flash(AlertType.AIRPLANE, if (it.getBooleanExtra("state", false)) tr("Airplane mode on") else tr("Airplane mode off"))
+            flash(AlertType.AIRPLANE, if (it.getBooleanExtra("state", false)) tr("Airplane mode on") else tr("Airplane mode off"),
+                short = if (it.getBooleanExtra("state", false)) tr("On") else tr("Off"))
         }
         receiver("android.nfc.action.ADAPTER_STATE_CHANGED") {
             when (it.getIntExtra("android.nfc.extra.ADAPTER_STATE", -1)) {
-                3 -> flash(AlertType.NFC, tr("NFC on"))
-                1 -> flash(AlertType.NFC, tr("NFC off"))
+                3 -> flash(AlertType.NFC, tr("NFC on"), short = tr("On"))
+                1 -> flash(AlertType.NFC, tr("NFC off"), short = tr("Off"))
             }
         }
     }
@@ -261,7 +263,8 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
             (dev.javaClass.getMethod("getBatteryLevel").invoke(dev) as? Int)?.takeIf { it in 0..100 }
         } catch (_: Throwable) { null }
         val sub = if (connected) (battery?.let { tr("%d%% battery", it) } ?: tr("Connected")) else tr("Disconnected")
-        Alerts.flash(ctx, AlertType.BLUETOOTH, name, sub, smartIcon = if (audio) Icon.HEADPHONES else Icon.BLUETOOTH)
+        Alerts.flash(ctx, AlertType.BLUETOOTH, name, sub, smartIcon = if (audio) Icon.HEADPHONES else Icon.BLUETOOTH,
+            short = battery?.takeIf { connected }?.let { "$it%" } ?: if (connected) tr("Connected") else tr("Disconnected"))
     }
 
     // ================= Volume slider =================
@@ -305,7 +308,7 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
     private fun registerTorch() {
         val cb = object : CameraManager.TorchCallback() {
             override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
-                flash(AlertType.FLASHLIGHT, if (enabled) tr("Flashlight on") else tr("Flashlight off"))
+                flash(AlertType.FLASHLIGHT, if (enabled) tr("Flashlight on") else tr("Flashlight off"), short = if (enabled) tr("On") else tr("Off"))
             }
         }
         camera.registerTorchCallback(cb, handler)
@@ -381,6 +384,6 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
 
     companion object {
         /** Settings "preview" button. */
-        fun preview(ctx: Context, t: AlertType) = Alerts.flash(ctx, t, t.label.substringBefore(" ("), tr("Preview"), force = true)
+        fun preview(ctx: Context, t: AlertType) = Alerts.flash(ctx, t, t.label.substringBefore(" ("), tr("Preview"), force = true, short = tr("Preview"))
     }
 }
