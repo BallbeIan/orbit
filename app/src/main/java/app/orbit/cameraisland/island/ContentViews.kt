@@ -165,8 +165,8 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         texts.addView(sub, LayoutParams(-2, -2).apply { topMargin = ctx.dpi(1) })
         row.addView(texts, LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
 
-        slimBar(ctx, seek, 10f, 0f)
-        seek.setPadding(0, ctx.dpi(8), 0, ctx.dpi(8))
+        slimBar(ctx, seek, 4f, 0f)
+        seek.setPadding(0, ctx.dpi(12), 0, ctx.dpi(12))   // thin to look at, tall to grab
         seek.progressBackgroundTintList = ColorStateList.valueOf(Color.argb(56, 255, 255, 255))
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
@@ -207,7 +207,17 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
     }
 
     fun bind(a: IslandActivity, accent: Int) {
+        val isVol = a.kind == Kind.VOLUME && a.volume != null
         styleIconTile(icon, a, accent, 40)
+        // volume: a bare small glyph and a tighter banner; everything else keeps the 40dp tile
+        icon.layoutParams = (icon.layoutParams as LayoutParams).also {
+            it.width = context.dpi(if (isVol) 22 else 40); it.height = it.width
+        }
+        if (isVol) { icon.background = null; icon.setPadding(0, 0, 0, 0) }
+        setPadding(context.dpi(18), 0, context.dpi(18), context.dpi(if (isVol) 8 else 16))
+        (seek.layoutParams as LayoutParams).marginStart = context.dpi(if (isVol) 14 else 12)
+        Type.number(value, if (isVol) 13f else 15f)
+        value.minWidth = context.dpi(if (isVol) 34 else 40)
         icon.setImageDrawable(iconOf(a))
         title.text = a.title
         sub.text = a.subtitle

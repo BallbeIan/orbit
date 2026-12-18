@@ -207,7 +207,10 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
      */
     @Suppress("DEPRECATION")
     private fun wakeScreenFor(a: IslandActivity) {
-        if (screenOn || !enabled) return
+        // trust the real screen state, not the remembered one: a missed SCREEN_OFF would otherwise block every wake
+        val interactive = app.getSystemService(PowerManager::class.java).isInteractive
+        screenOn = interactive
+        if (interactive || !enabled) return
         val call = a.type == ActivityType.CALL
         val style = when {
             call -> if (prefs.getBoolean(Prefs.WAKE_CALLS, true)) "screen" else "off"
