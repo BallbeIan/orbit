@@ -968,7 +968,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
                 val w = if (p.kind == Kind.VOLUME) banner.volumeWidthPx(wide) else min(wide, max(collapsedW, banner.measuredWidth + ctx.dpi(4)))
                 banner.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-                w to max(banner.measuredHeight, ctx.dpi(if (p.kind == Kind.VOLUME) 46 else 60))
+                w to max(banner.measuredHeight, ctx.dpi(44))
             }
             Mode.HIDDEN -> ctx.dpi(40) to h
         }
