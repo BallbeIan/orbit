@@ -16,6 +16,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -137,7 +138,12 @@ class CollapsedView(ctx: Context) : LinearLayout(ctx) {
  * below it: [icon] title / message ... value. For volume the middle of the row is the slider instead.
  */
 class BannerView(ctx: Context) : LinearLayout(ctx) {
-    private val spacer = View(ctx)
+    /** Camera-height strip at the top. For volume it holds [icon] (camera) [value]; otherwise it is just empty space. */
+    private val top = LinearLayout(ctx)
+    private val topLeft = FrameLayout(ctx)
+    private val topGap = View(ctx)
+    private val topRight = FrameLayout(ctx)
+    private val seekRow = FrameLayout(ctx)
     val icon = ImageView(ctx)
     private val title = TextView(ctx)
     private val sub = TextView(ctx)
@@ -146,16 +152,21 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
     private val texts = LinearLayout(ctx)
     private val row = LinearLayout(ctx)
     private var volume: VolumeInfo? = null
+    private var volLayout = false
+    private var camHalf = 0
+    private var camH = 0
 
     init {
         orientation = VERTICAL
         setPadding(ctx.dpi(18), 0, ctx.dpi(18), ctx.dpi(16))
-        addView(spacer, LayoutParams(-1, ctx.dpi(30)))
+        top.orientation = HORIZONTAL
+        top.addView(topLeft, LayoutParams(0, -1, 1f))
+        top.addView(topGap, LayoutParams(ctx.dpi(28), 1))
+        top.addView(topRight, LayoutParams(0, -1, 1f))
+        addView(top, LayoutParams(-1, ctx.dpi(30)))
 
         row.orientation = HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
-        row.addView(icon, LayoutParams(ctx.dpi(40), ctx.dpi(40)))
-
         texts.orientation = VERTICAL
         Type.title(title, 16f)
         Type.body(sub)
@@ -163,10 +174,9 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         sub.maxLines = 2
         texts.addView(title)
         texts.addView(sub, LayoutParams(-2, -2).apply { topMargin = ctx.dpi(1) })
-        row.addView(texts, LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
 
         slimBar(ctx, seek, 4f, 0f)
-        seek.setPadding(0, ctx.dpi(12), 0, ctx.dpi(12))   // thin to look at, tall to grab
+        seek.setPadding(0, ctx.dpi(9), 0, ctx.dpi(9))   // thin to look at, tall to grab
         seek.progressBackgroundTintList = ColorStateList.valueOf(Color.argb(56, 255, 255, 255))
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
@@ -178,21 +188,56 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
             override fun onStartTrackingTouch(s: SeekBar?) {}
             override fun onStopTrackingTouch(s: SeekBar?) {}
         })
-        row.addView(seek, LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
-
         Type.number(value, 15f)
-        value.minWidth = ctx.dpi(40)
         value.gravity = Gravity.END
-        row.addView(value, LayoutParams(-2, -2).apply { marginStart = ctx.dpi(10) })
+        setVolumeLayout(false)            // puts icon / seek / value into the row, in order
         addView(row, LayoutParams(-1, -2))
+        addView(seekRow, LayoutParams(-1, -2))
+    }
+
+    /**
+     * Volume: the icon and the number sit either side of the camera and only the thin bar is underneath.
+     * Anything else: the usual [icon] text ... row. The three shared views are moved between the two.
+     */
+    private fun setVolumeLayout(on: Boolean) {
+        if (on == volLayout && row.childCount > 0) return
+        volLayout = on
+        for (v in listOf<View>(icon, seek, value)) (v.parent as? ViewGroup)?.removeView(v)
+        if (on) {
+            topLeft.addView(icon, FrameLayout.LayoutParams(context.dpi(20), context.dpi(20), Gravity.END or Gravity.CENTER_VERTICAL))
+            topRight.addView(value, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL))
+            seekRow.addView(seek, FrameLayout.LayoutParams(-1, -2))
+            value.minWidth = 0
+            value.gravity = Gravity.START
+        } else {
+            row.addView(icon, 0, LayoutParams(context.dpi(40), context.dpi(40)))
+            if (row.childCount == 1) row.addView(texts, LayoutParams(0, -2, 1f).apply { marginStart = context.dpi(12) })
+            row.addView(seek, LayoutParams(0, -2, 1f).apply { marginStart = context.dpi(12) })
+            row.addView(value, LayoutParams(-2, -2).apply { marginStart = context.dpi(10) })
+            value.minWidth = context.dpi(40)
+            value.gravity = Gravity.END
+        }
+    }
+
+    private fun gapPx() = if (camHalf > 0) camHalf * 2 + context.dpi(12) else context.dpi(28)
+
+    /** Width of the volume banner: just wide enough for the camera gap, the number and a usable bar. */
+    fun volumeWidthPx(maxW: Int) = minOf(maxW, maxOf(context.dpi(200), gapPx() + context.dpi(130)))
+
+    private fun applyTop() {
+        val h = if (volLayout) maxOf(camH, context.dpi(26)) else camH
+        val g = gapPx()
+        val lp = top.layoutParams as LayoutParams
+        if (lp.height != h || (topGap.layoutParams.width != g)) {
+            lp.height = h; topGap.layoutParams = LayoutParams(g, 1); top.layoutParams = lp; requestLayout()
+        }
     }
 
     /** [inset] = space down to below the camera; the first row of content starts there. */
-    fun setCamera(@Suppress("UNUSED_PARAMETER") half: Int, inset: Int) {
-        val h = maxOf(inset - context.dpi(6), context.dpi(12))
-        if ((spacer.layoutParams as LayoutParams).height != h) {
-            spacer.layoutParams = LayoutParams(-1, h); requestLayout()
-        }
+    fun setCamera(half: Int, inset: Int) {
+        camHalf = half
+        camH = maxOf(inset - context.dpi(6), context.dpi(12))
+        applyTop()
     }
 
     /** Natural width: icon + the wider of title and message (capped) + value. */
@@ -208,22 +253,20 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
 
     fun bind(a: IslandActivity, accent: Int) {
         val isVol = a.kind == Kind.VOLUME && a.volume != null
+        setVolumeLayout(isVol)
         styleIconTile(icon, a, accent, 40)
-        // volume: a bare small glyph and a tighter banner; everything else keeps the 40dp tile
-        icon.layoutParams = (icon.layoutParams as LayoutParams).also {
-            it.width = context.dpi(if (isVol) 22 else 40); it.height = it.width
-        }
         if (isVol) { icon.background = null; icon.setPadding(0, 0, 0, 0) }
-        setPadding(context.dpi(18), 0, context.dpi(18), context.dpi(if (isVol) 8 else 16))
-        (seek.layoutParams as LayoutParams).marginStart = context.dpi(if (isVol) 14 else 12)
+        setPadding(context.dpi(18), 0, context.dpi(18), context.dpi(if (isVol) 6 else 16))
         Type.number(value, if (isVol) 13f else 15f)
-        value.minWidth = context.dpi(if (isVol) 34 else 40)
         icon.setImageDrawable(iconOf(a))
         title.text = a.title
         sub.text = a.subtitle
         val v = a.volume
         volume = v
-        if (a.kind == Kind.VOLUME && v != null) {
+        row.visibility = if (isVol) GONE else VISIBLE
+        seekRow.visibility = if (isVol) VISIBLE else GONE
+        applyTop()
+        if (isVol && v != null) {
             texts.visibility = GONE
             seek.visibility = VISIBLE
             seek.max = 20                 // the bar moves in the same 5% steps as the number

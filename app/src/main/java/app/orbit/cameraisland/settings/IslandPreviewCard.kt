@@ -282,7 +282,7 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
             banner -> {
                 v.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                 val collapsedW = min(act.dpi(sp.int(Prefs.WIDTH, Prefs.DEFAULT_WIDTH)), wide)
-                val w = if (current.kind == Kind.VOLUME) wide else min(wide, max(collapsedW, v.measuredWidth + act.dpi(4)))
+                val w = if (current.kind == Kind.VOLUME) banner.volumeWidthPx(wide) else min(wide, max(collapsedW, v.measuredWidth + act.dpi(4)))
                 v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                 w to max(v.measuredHeight, act.dpi(60))
             }
