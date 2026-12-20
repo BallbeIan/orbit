@@ -283,9 +283,9 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
             banner -> {
                 v.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                 val collapsedW = min(act.dpi(sp.int(Prefs.WIDTH, Prefs.DEFAULT_WIDTH)), wide)
-                val w = if (current.kind == Kind.VOLUME) banner.volumeWidthPx(wide) else min(wide, max(collapsedW, v.measuredWidth + act.dpi(4)))
+                val w = min(wide, max(collapsedW, v.measuredWidth + act.dpi(4)))
                 v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-                w to max(v.measuredHeight, act.dpi(44))
+                w to max(v.measuredHeight, h)
             }
             else -> {
                 val w = min(wide, act.dpi(390))
@@ -296,7 +296,7 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
     }
 
     private fun roundness() = sp.int(Prefs.CORNER, 100) / 100f
-    private fun radiusFor(v: View, h: Int) = roundness() * if (v === collapsed) h / 2f else act.dp(30f)
+    private fun radiusFor(v: View, h: Int) = roundness() * if (v === collapsed || v === banner) h / 2f else act.dp(30f)
 
     private fun morphTo(target: View, animate: Boolean) {
         anim?.cancel()

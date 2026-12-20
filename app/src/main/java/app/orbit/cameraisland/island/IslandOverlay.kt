@@ -638,7 +638,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
     }
 
     private fun radiusFor(m: Mode, h: Int): Float =
-        roundness() * if (m == Mode.COLLAPSED || m == Mode.HIDDEN) h / 2f else ctx.dp(30f)
+        roundness() * if (m == Mode.COLLAPSED || m == Mode.HIDDEN || m == Mode.BANNER) h / 2f else ctx.dp(30f)
 
     // ================= Modes & animation =================
 
@@ -966,10 +966,10 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
                 banner.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                 val collapsedW = min(ctx.dpi(sp.int(Prefs.WIDTH, Prefs.DEFAULT_WIDTH)), wide)
-                val w = if (p.kind == Kind.VOLUME) banner.volumeWidthPx(wide) else min(wide, max(collapsedW, banner.measuredWidth + ctx.dpi(4)))
+                val w = min(wide, max(collapsedW, banner.measuredWidth + ctx.dpi(4)))
                 banner.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-                w to max(banner.measuredHeight, ctx.dpi(44))
+                w to max(banner.measuredHeight, h)
             }
             Mode.HIDDEN -> ctx.dpi(40) to h
         }

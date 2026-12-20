@@ -181,7 +181,8 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         topRight.addView(title, FrameLayout.LayoutParams(-2, ctx.dpi(36), Gravity.START or Gravity.TOP))
         Type.number(value, 15f)
         value.gravity = Gravity.CENTER_VERTICAL
-        topRight.addView(value, FrameLayout.LayoutParams(-2, ctx.dpi(36), Gravity.START or Gravity.TOP))
+        // the number mirrors the icon: it ends the same 12dp from the right end as the pill's label and timer do
+        topRight.addView(value, FrameLayout.LayoutParams(-2, ctx.dpi(36), Gravity.END or Gravity.TOP).apply { marginEnd = ctx.dpi(12) })
 
         Type.body(sub)
         sub.maxLines = 2
@@ -191,12 +192,9 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
 
     private fun gapPx() = if (camHalf > 0) camHalf * 2 + context.dpi(12) else context.dpi(28)
 
-    /** Width of the volume island: the camera gap plus room for the icon on one side and the number on the other. */
-    fun volumeWidthPx(maxW: Int) = minOf(maxW, maxOf(context.dpi(168), gapPx() + 2 * context.dpi(76)))
-
     private fun applyTop() {
         val ph = if (pillH > 0) pillH else context.dpi(36)
-        val h = maxOf(camH, ph)
+        val h = ph                       // the strip is exactly the collapsed pill's height, whatever the camera
         val g = gapPx()
         val inset = ((ph - context.dpi(ICON_DP)) / 2).coerceAtLeast(0)
         val lp = top.layoutParams as LayoutParams
@@ -205,6 +203,9 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         }
         (icon.layoutParams as FrameLayout.LayoutParams).also { it.marginStart = inset; it.topMargin = inset }
         for (t in listOf(title, value)) (t.layoutParams as FrameLayout.LayoutParams).height = ph
+        // details start below the camera even when it reaches lower than the pill
+        (sub.layoutParams as FrameLayout.LayoutParams).topMargin = maxOf(0, camH - ph) + context.dpi(2)
+        sub.requestLayout(); title.requestLayout(); value.requestLayout()
     }
 
     /** [inset] = space down to below the camera; [pillHeight] = the collapsed pill's height, the icon's reference. */
@@ -219,8 +220,10 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
     override fun onMeasure(w: Int, h: Int) {
         if (MeasureSpec.getMode(w) == MeasureSpec.UNSPECIFIED) {
             val ph = if (pillH > 0) pillH else context.dpi(36)
+            val main = if (isVol) value.paint.measureText(value.text.toString()).toInt() + context.dpi(12 + 8)
+                       else title.paint.measureText(title.text.toString()).toInt() + context.dpi(6)
             val side = maxOf(((ph - context.dpi(ICON_DP)) / 2).coerceAtLeast(0) + context.dpi(ICON_DP) + context.dpi(8),
-                title.paint.measureText(title.text.toString()).toInt() + context.dpi(6)).coerceAtMost(context.dpi(170))
+                main).coerceAtMost(context.dpi(170))
             val strip = gapPx() + 2 * side
             val msg = if (sub.visibility == VISIBLE) minOf(sub.paint.measureText(sub.text.toString()).toInt() + context.dpi(6), context.dpi(230)) else 0
             val want = maxOf(strip, msg + context.dpi(36))
