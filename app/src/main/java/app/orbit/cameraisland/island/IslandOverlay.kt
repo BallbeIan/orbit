@@ -641,8 +641,12 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         } else pill.elevation = 0f
     }
 
-    private fun radiusFor(m: Mode, h: Int): Float =
-        roundness() * if (m == Mode.COLLAPSED || m == Mode.HIDDEN || m == Mode.BANNER) h / 2f else ctx.dp(30f)
+    /** Alerts and notifications drop as a camera pill plus a separate card: the island's own surface steps aside. */
+    private fun dropCard(m: Mode, p: IslandActivity) =
+        m == Mode.BANNER && p.kind != Kind.VOLUME && (p.type == ActivityType.ALERT || p.type == ActivityType.NOTIFICATION)
+
+    private fun radiusFor(m: Mode, h: Int, p: IslandActivity? = null): Float =
+        if (p != null && dropCard(m, p)) ctx.dp(26f) else roundness() * if (m == Mode.COLLAPSED || m == Mode.HIDDEN || m == Mode.BANNER) h / 2f else ctx.dp(30f)
 
     // ================= Modes & animation =================
 
@@ -705,7 +709,9 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         val fr = if (fromHidden) dropSize() / 2f else curR
         val fl = if (fromHidden) 0 else curL
         val frt = if (fromHidden) 0 else curRt
-        val tr = radiusFor(m, h)
+        val tr = radiusFor(m, h, p)
+        val hideSurface = dropCard(m, p)
+        if (!hideSurface) { pillBg.alpha = 255; aura.visibility = View.VISIBLE }
 
         anim?.cancel()
         // The glow only fades in while appearing from the camera. Any other morph starts it fully visible: a morph that
@@ -747,7 +753,10 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
                 // never leave the glow half-faded (a hide that cancels this fades it out again itself)
                 override fun onAnimationCancel(an: Animator) { cancelled = true; aura.alpha = 1f }
                 // a cancelled morph is replaced by a new one that holds the window itself
-                override fun onAnimationEnd(an: Animator) { aura.alpha = 1f; if (!cancelled) releaseWindow() }
+                override fun onAnimationEnd(an: Animator) {
+                    aura.alpha = 1f
+                    if (!cancelled) { if (hideSurface) { pillBg.alpha = 0; aura.visibility = View.GONE }; releaseWindow() }
+                }
             })
             start()
         }
@@ -1129,7 +1138,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
     private fun bindContent(p: IslandActivity) {
         val accent = accentOf(p)
         val inset = topInset()
-        banner.setCamera(cutoutHalf, inset, pillHeight()); collapsed.setPillHeight(pillHeight()); mediaExp.setTopInset(inset); genericExp.setCamera(cutoutHalf, inset); volumeExp.setCamera(inset)
+        banner.cardStyle = true; banner.setPillWidth(ctx.dpi(sp.int(Prefs.WIDTH, Prefs.DEFAULT_WIDTH))); banner.setCamera(cutoutHalf, inset, pillHeight()); collapsed.setPillHeight(pillHeight()); mediaExp.setTopInset(inset); genericExp.setCamera(cutoutHalf, inset); volumeExp.setCamera(inset)
         PillGradient.apply(aura, sp, accent, small = mode == Mode.COLLAPSED, idle = p.type == ActivityType.IDLE,
             animate = attached && mode != Mode.HIDDEN && !hiding)
         collapsed.bind(p, accent, dots)

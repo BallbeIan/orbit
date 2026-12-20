@@ -161,6 +161,15 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
     private var pct = 0
     private var downX = 0f
     private var startPct = 0
+    private val icon2 = RingIconView(ctx)
+    private val card = LinearLayout(ctx).apply { orientation = VERTICAL }
+    private var pillW = 0
+    private var cardNow = false
+    /** Set by the real island: alerts and notifications drop as a camera pill plus a separate card of rows (the settings preview keeps the plain banner). */
+    var cardStyle = false
+
+    /** Width of the collapsed pill, which the top pill of a drop keeps. */
+    fun setPillWidth(w: Int) { if (w != pillW) { pillW = w; requestLayout() } }
 
     init {
         orientation = VERTICAL
@@ -189,11 +198,66 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         sub.maxLines = 2
         sub.ellipsize = TextUtils.TruncateAt.END
         below.addView(sub, FrameLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(2) })
+        topRight.addView(icon2, FrameLayout.LayoutParams(ctx.dpi(ICON_DP), ctx.dpi(ICON_DP), Gravity.END or Gravity.TOP))
+        icon2.visibility = GONE
+        addView(card, LayoutParams(-1, -2).apply { topMargin = ctx.dpi(8); marginStart = ctx.dpi(6); marginEnd = ctx.dpi(6) })
+        card.visibility = GONE
+    }
+
+    private fun minTopPill(): Int {
+        val ph = if (pillH > 0) pillH else context.dpi(36)
+        return gapPx() + 2 * (((ph - context.dpi(ICON_DP)) / 2).coerceAtLeast(0) + context.dpi(ICON_DP) + context.dpi(8))
+    }
+
+    private fun tile(o: IslandActivity): ImageView = ImageView(context).apply {
+        setImageDrawable(iconOf(o))
+        if (o.isGlyph) {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            val p = context.dpi(9); setPadding(p, p, p, p)
+            background = glassShape(context, Color.argb(30, 170, 215, 240), 12f)
+        } else { scaleType = ImageView.ScaleType.CENTER_CROP; roundClip(this, context.dp(12f)) }
+    }
+
+    private fun cardRow(o: IslandActivity): View {
+        val ctx = context
+        val row = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), ctx.dpi(10), ctx.dpi(12), ctx.dpi(10)) }
+        row.addView(tile(o), LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+        val t = LinearLayout(ctx).apply { orientation = VERTICAL }
+        t.addView(TextView(ctx).apply { Type.title(this, 16f); text = o.title; isSingleLine = true; ellipsize = TextUtils.TruncateAt.END })
+        if (o.subtitle.isNotEmpty()) t.addView(TextView(ctx).apply { Type.body(this, 13f); text = o.subtitle; maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+        row.addView(t, LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12); marginEnd = ctx.dpi(8) })
+        row.addView(ImageView(ctx).apply { setImageDrawable(IconDrawable(Icon.CHEVRON, WHITE_70)) }, LayoutParams(ctx.dpi(20), ctx.dpi(20)))
+        return row
+    }
+
+    private fun bindCard(a: IslandActivity, accent: Int) {
+        card.removeAllViews()
+        val extras = if (a.type == ActivityType.ALERT) IslandController.others { it.type == ActivityType.ALERT && it.isTransient }.take(2) else emptyList()
+        card.addView(cardRow(a))
+        for (o in extras) {
+            card.addView(View(context).apply { setBackgroundColor(Color.argb(28, 170, 225, 245)) }, LayoutParams(-1, 1).apply { marginStart = context.dpi(12); marginEnd = context.dpi(12) })
+            card.addView(cardRow(o))
+        }
+        card.background = glassShape(context, Color.argb(232, 12, 24, 36), 24f)
+        val first = extras.firstOrNull()
+        if (first != null) { icon2.style(first, ICE, ICON_DP); icon2.fraction = -1f; icon2.setImageDrawable(iconOf(first)); icon2.visibility = VISIBLE }
+        else icon2.visibility = GONE
+        (icon2.layoutParams as FrameLayout.LayoutParams).also {
+            val inset = (((if (pillH > 0) pillH else context.dpi(36)) - context.dpi(ICON_DP)) / 2).coerceAtLeast(0)
+            it.marginEnd = inset; it.topMargin = inset
+        }
     }
 
     private fun gapPx() = if (camHalf > 0) camHalf * 2 + context.dpi(12) else context.dpi(28)
 
     private fun applyTop() {
+        val topLp = top.layoutParams as LayoutParams
+        val wantW = if (cardNow) maxOf(pillW, minTopPill()) else -1
+        if (topLp.width != wantW || (cardNow && topLp.gravity != Gravity.CENTER_HORIZONTAL)) {
+            topLp.width = wantW; topLp.gravity = if (cardNow) Gravity.CENTER_HORIZONTAL else Gravity.NO_GRAVITY
+            top.layoutParams = topLp
+        }
+        top.background = if (cardNow) glassShape(context, Color.argb(245, 9, 18, 28), 100f) else null
         val ph = if (pillH > 0) pillH else context.dpi(36)
         val h = ph                       // the strip is exactly the collapsed pill's height, whatever the camera
         val g = gapPx()
@@ -227,7 +291,11 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
                 main).coerceAtMost(context.dpi(170))
             val strip = gapPx() + 2 * side
             val msg = if (sub.visibility == VISIBLE) minOf(sub.paint.measureText(sub.text.toString()).toInt() + context.dpi(6), context.dpi(230)) else 0
-            val want = maxOf(strip, msg + context.dpi(36))
+            var want = maxOf(strip, msg + context.dpi(36))
+            if (cardNow) {
+                val t = maxOf(title.paint.measureText(title.text.toString()), minOf(sub.paint.measureText(sub.text.toString()), context.dp(210f))).toInt()
+                want = maxOf(minTopPill(), pillW, (t + context.dpi(12 + 40 + 12 + 8 + 20 + 12 + 12)).coerceIn(context.dpi(270), context.dpi(340)))
+            }
             super.onMeasure(MeasureSpec.makeMeasureSpec(want, MeasureSpec.EXACTLY), h)
         } else super.onMeasure(w, h)
     }
@@ -265,6 +333,7 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         val v = a.volume
         isVol = a.kind == Kind.VOLUME && v != null
         volume = v
+        cardNow = cardStyle && !isVol && (a.type == ActivityType.ALERT || a.type == ActivityType.NOTIFICATION)
         icon.style(a, accent, ICON_DP)
         icon.fraction = ringFractionOf(a)
         icon.setImageDrawable(iconOf(a))
@@ -286,6 +355,12 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
             sub.visibility = if (a.subtitle.isEmpty()) GONE else VISIBLE
             setPadding(0, 0, 0, context.dpi(10))
         }
+        if (cardNow) {
+            title.visibility = GONE; value.visibility = GONE; below.visibility = GONE
+            card.visibility = VISIBLE
+            bindCard(a, accent)
+            setPadding(0, 0, 0, context.dpi(6))
+        } else { card.visibility = GONE; icon2.visibility = GONE }
     }
 }
 
