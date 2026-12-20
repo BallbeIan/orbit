@@ -279,6 +279,10 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
 
     fun get(id: String): IslandActivity? = acts[id]
 
+    /** Other live activities (not the main pill) matching [pred], newest first. */
+    fun others(pred: (IslandActivity) -> Boolean): List<IslandActivity> =
+        acts.values.filter { it.id != primaryId && pred(it) }.sortedByDescending { it.postedAt }
+
     fun removeWhere(pred: (IslandActivity) -> Boolean) {
         if (Looper.myLooper() != Looper.getMainLooper()) { handler.post { removeWhere(pred) }; return }
         val ids = acts.values.filter(pred).map { it.id }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
+import kotlin.math.abs
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -236,12 +237,13 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         if (!isVol) return super.onTouchEvent(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                downX = e.x; startPct = pct
+                downX = e.x; startPct = pct; moved = false
                 parent?.requestDisallowInterceptTouchEvent(true)
             }
             MotionEvent.ACTION_MOVE -> {
                 val range = (width * 0.9f).coerceAtLeast(1f)
                 val p = (Math.round((startPct + (e.x - downX) / range * 100f) / 5f) * 5).coerceIn(0, 100)
+                if (abs(e.x - downX) > context.dp(8f)) moved = true
                 if (p != pct) {
                     pct = p
                     volume?.setPercent(p)
@@ -250,9 +252,14 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
                     IslandController.touchTransient()
                 }
             }
+            MotionEvent.ACTION_UP -> if (!moved) onTap?.invoke()
         }
         return true
     }
+
+    /** A tap (no drag) on the volume banner opens the full volume panel. */
+    var onTap: (() -> Unit)? = null
+    private var moved = false
 
     fun bind(a: IslandActivity, accent: Int) {
         val v = a.volume
@@ -299,6 +306,12 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
     private val prev = ImageButton(ctx)
     private val play = ImageButton(ctx)
     private val next = ImageButton(ctx)
+    private val callCard = LinearLayout(ctx)
+    private val callName = TextView(ctx)
+    private val callTime = TextView(ctx)
+    private val callMute = ImageButton(ctx)
+    private val callEnd = ImageButton(ctx)
+    private var callTimer: Trailing.Timer? = null
     private var info: MediaInfo? = null
     private var dragging = false
     private var shownPlaying: Boolean? = null
@@ -355,6 +368,42 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
         controls.addView(play, control(play, 68, 0.2f, disc = true) { IslandController.mediaPlayPause() })
         controls.addView(next, control(next, 56, 0.22f, disc = false) { IslandController.mediaNext() })
         addView(controls, LayoutParams(-1, -2).apply { topMargin = ctx.dpi(4) })
+
+        // a call in progress rides along under the player as a slim card
+        callCard.gravity = Gravity.CENTER_VERTICAL
+        callCard.background = glassShape(ctx, Color.argb(22, 170, 215, 240), 22f)
+        callCard.setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(10), ctx.dpi(8))
+        callCard.addView(ImageView(ctx).apply {
+            setImageDrawable(IconDrawable(Icon.CALL, ICE)); val p = ctx.dpi(9); setPadding(p, p, p, p)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(30, 170, 215, 240)) }
+        }, LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+        val ct = LinearLayout(ctx).apply { orientation = VERTICAL }
+        Type.title(callName, 16f); Type.body(callTime, 13f); callName.maxLines = 1
+        ct.addView(callName); ct.addView(callTime)
+        callCard.addView(ct, LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
+        callMute.setImageDrawable(IconDrawable(Icon.MUTE, BONE)); callMute.setPadding(ctx.dpi(10), ctx.dpi(10), ctx.dpi(10), ctx.dpi(10))
+        callMute.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(30, 170, 215, 240)) }
+        callEnd.setImageDrawable(IconDrawable(Icon.HANGUP, BONE)); callEnd.setPadding(ctx.dpi(10), ctx.dpi(10), ctx.dpi(10), ctx.dpi(10))
+        callEnd.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(RED) }
+        callCard.addView(callMute, LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginEnd = ctx.dpi(8) })
+        callCard.addView(callEnd, LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+        callCard.visibility = GONE
+        addView(callCard, LayoutParams(-1, -2).apply { topMargin = ctx.dpi(10) })
+    }
+
+    private fun bindCall() {
+        val c = IslandController.others { it.type == ActivityType.CALL && it.priority < 200 }.firstOrNull()
+        if (c == null) { callCard.visibility = GONE; callTimer = null; return }
+        callCard.visibility = VISIBLE
+        callName.text = c.title
+        callTimer = c.trailing as? Trailing.Timer
+        callTime.text = callTimer?.let { timerText(it) } ?: c.subtitle
+        val mute = c.buttons.firstOrNull { it.label.toString().contains("mute", true) }
+        callMute.visibility = if (mute == null) GONE else VISIBLE
+        callMute.setOnClickListener { mute?.run?.invoke() }
+        val end = c.buttons.firstOrNull { it.color == RED }
+        callEnd.visibility = if (end == null) GONE else VISIBLE
+        callEnd.setOnClickListener { end?.run?.invoke() }
     }
 
     fun setTopInset(px: Int) = setPadding(context.dpi(20), context.dpi(16) + px, context.dpi(20), context.dpi(10))
@@ -380,6 +429,7 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
         val m = a.media ?: return
         info = m
         accentNow = accent
+        bindCall()
         art.style(a, accent, 72)
         art.setImageDrawable(iconOf(a))
         wave.barColor = accent
@@ -400,6 +450,7 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
     }
 
     fun tick() {
+        callTimer?.let { callTime.text = timerText(it) }
         val m = info ?: return
         if (m.duration <= 0) { progressBox.visibility = INVISIBLE; art.fraction = -1f; return }
         progressBox.visibility = VISIBLE
@@ -433,6 +484,7 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
             super.onMeasure(w, MeasureSpec.makeMeasureSpec(ctx.dpi(HISTORY_MAX_DP), MeasureSpec.AT_MOST))
     }.apply { isVerticalScrollBarEnabled = true; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(ctx.dpi(18)) }
     private val buttons = LinearLayout(ctx)
+    private val extras = LinearLayout(ctx).apply { orientation = VERTICAL }
     private val replyRow = LinearLayout(ctx)
     private val replyField = EditText(ctx)
     private val replySend = ImageButton(ctx)
@@ -464,6 +516,7 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
         header.addView(timer); header.addView(label)
         header.addView(ring, LayoutParams(ctx.dpi(36), ctx.dpi(36)))
         addView(header, LayoutParams(-1, -2))
+        addView(extras, LayoutParams(-1, -2))
 
         historyScroll.addView(historyList, android.widget.FrameLayout.LayoutParams(-1, -2))
         addView(historyScroll, LayoutParams(-1, -2).apply { topMargin = ctx.dpi(10) })
@@ -557,8 +610,11 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
             bar.progressTintList = ColorStateList.valueOf(ICE)
         } else bar.visibility = GONE
 
+        bindExtras(a)
         buttons.removeAllViews()
         buttons.visibility = if (a.buttons.isEmpty()) GONE else VISIBLE
+        if (a.type == ActivityType.CALL && a.priority < 200 && a.buttons.isNotEmpty()) { bindCallControls(a); return bindTail(a) }
+        buttons.orientation = HORIZONTAL
         // many buttons, or long labels such as "Headphones" / a Bluetooth name: use the compact style so nothing is cut
         val compact = a.buttons.size > 3 || a.buttons.any { it.label.length > 9 }
         a.buttons.forEachIndexed { i, b ->
@@ -566,10 +622,78 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
                 if (i > 0) marginStart = context.dpi(8)
             })
         }
+        bindTail(a)
+    }
+
+    private fun bindTail(a: IslandActivity) {
         reply = a.reply
         replyRow.visibility = if (a.reply == null) GONE else VISIBLE
         replyField.hint = a.reply?.hint ?: ""
         replySend.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ICE) }
+    }
+
+    /** Other alerts that fired at the same time (Bluetooth and Wi-Fi, say) as extra rows in the same card, like a notification drop. */
+    private fun bindExtras(a: IslandActivity) {
+        extras.removeAllViews()
+        if (a.type != ActivityType.ALERT) return
+        val ctx = context
+        for (o in IslandController.others { it.type == ActivityType.ALERT && it.isTransient }.take(3)) {
+            extras.addView(View(ctx).apply { setBackgroundColor(Color.argb(28, 170, 225, 245)) }, LayoutParams(-1, 1).apply { topMargin = ctx.dpi(10) })
+            val row = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, ctx.dpi(10), 0, 0); isClickable = true; setOnClickListener { IslandController.open(o) } }
+            row.addView(ImageView(ctx).apply {
+                setImageDrawable(o.icon?.invoke()); scaleType = ImageView.ScaleType.FIT_CENTER
+                val p = ctx.dpi(9); setPadding(p, p, p, p)
+                background = glassShape(ctx, Color.argb(30, 170, 215, 240), 12f)
+            }, LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+            val t = LinearLayout(ctx).apply { orientation = VERTICAL }
+            t.addView(TextView(ctx).apply { Type.title(this, 16f); text = o.title; maxLines = 1 })
+            if (o.subtitle.isNotEmpty()) t.addView(TextView(ctx).apply { Type.body(this, 13f); text = o.subtitle; maxLines = 1 })
+            row.addView(t, LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
+            row.addView(ImageView(ctx).apply { setImageDrawable(IconDrawable(Icon.CHEVRON, WHITE_70)) }, LayoutParams(ctx.dpi(20), ctx.dpi(20)))
+            extras.addView(row, LayoutParams(-1, -2))
+        }
+    }
+
+    /** In-call controls: round glass buttons with a label under each, and the red hang-up bar across the bottom. */
+    private fun bindCallControls(a: IslandActivity) {
+        val ctx = context
+        buttons.orientation = VERTICAL
+        buttons.gravity = Gravity.CENTER_HORIZONTAL
+        val row = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER }
+        val neutral = a.buttons.filter { it.color != RED }
+        val hang = a.buttons.firstOrNull { it.color == RED }
+        for (b in neutral) {
+            val on = b.color != 0
+            val l = b.label.toString()
+            val ic = when {
+                l.contains("mute", true) -> Icon.MUTE
+                l.contains("bluetooth", true) -> Icon.BLUETOOTH
+                l.contains("headphone", true) -> Icon.HEADPHONES
+                l.contains("back", true) -> Icon.CHEVRON
+                l.contains("speaker", true) || l.contains("earpiece", true) -> Icon.VOLUME
+                else -> Icon.MORE
+            }
+            val cell = LinearLayout(ctx).apply { orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; isClickable = true; setOnClickListener { b.run() } }
+            cell.addView(ImageView(ctx).apply {
+                setImageDrawable(IconDrawable(ic, if (on) SMOKE else BONE))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                val p = ctx.dpi(13); setPadding(p, p, p, p)
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (on) ICE else Color.argb(30, 170, 215, 240)); if (!on) setStroke(ctx.dpi(1), Color.argb(40, 170, 225, 245)) }
+            }, LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+            cell.addView(TextView(ctx).apply {
+                Type.caption(this); text = l.removeSuffix(" \u25BE"); gravity = Gravity.CENTER; maxLines = 1
+                setTextColor(if (on) ICE else WHITE_70)
+            }, LayoutParams(-2, -2).apply { topMargin = ctx.dpi(4) })
+            row.addView(cell, LayoutParams(0, -2, 1f))
+        }
+        if (neutral.isNotEmpty()) buttons.addView(row, LayoutParams(-1, -2))
+        if (hang != null) buttons.addView(TextView(ctx).apply {
+            Type.title(this, 15f); gravity = Gravity.CENTER; text = hang.label
+            setCompoundDrawables(IconDrawable(Icon.HANGUP, BONE).apply { setBounds(0, 0, ctx.dpi(22), ctx.dpi(22)) }, null, null, null)
+            compoundDrawablePadding = ctx.dpi(8); setPadding(ctx.dpi(60), 0, ctx.dpi(60), 0)
+            background = RippleDrawable(ColorStateList.valueOf(Color.argb(60, 255, 255, 255)), glassShape(ctx, hang.color, 100f, edge = false), null)
+            isClickable = true; setOnClickListener { hang.run() }
+        }, LayoutParams(-1, ctx.dpi(46)).apply { topMargin = ctx.dpi(14) })
     }
 
     /** Neutral actions are capsules tinted with the accent; actions with their own colour (answer / decline) are solid. */

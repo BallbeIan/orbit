@@ -153,6 +153,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
     private val banner = BannerView(ctx)
     private val expandedHost = FrameLayout(ctx)
     private val mediaExp = MediaExpandedView(ctx)
+    private val volumeExp = VolumePanelView(ctx)
     private val genericExp = GenericExpandedView(ctx, { enableKeyboard() }, { setFocusable(false) })
 
     private fun overlayParams(flags: Int, windowTitle: String) = WindowManager.LayoutParams(
@@ -860,8 +861,10 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         pillView.bind(s, accentOf(s), bgColor(), strokeColor(s))
     }
 
+    private fun expandedFor(p: IslandActivity): View = when (p.kind) { Kind.MEDIA -> mediaExp; Kind.VOLUME -> volumeExp; else -> genericExp }
+
     private fun showOnly(m: Mode, p: IslandActivity, animateIn: Boolean, quick: Boolean = false) {
-        val exp: View = if (p.kind == Kind.MEDIA) mediaExp else genericExp
+        val exp: View = expandedFor(p)
         val target: View? = when (m) {
             Mode.COLLAPSED -> collapsed
             Mode.EXPANDED -> expandedHost
@@ -869,6 +872,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
             Mode.HIDDEN -> null
         }
         mediaExp.visibility = if (exp === mediaExp) View.VISIBLE else View.GONE
+        volumeExp.visibility = if (exp === volumeExp) View.VISIBLE else View.GONE
         genericExp.visibility = if (exp === genericExp) View.VISIBLE else View.GONE
         showing = target
         for (v in contentViews) {
@@ -960,7 +964,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         return when (m) {
             Mode.COLLAPSED -> collapsedWidth(p, collapsed, h) to h
             Mode.EXPANDED -> {
-                val v: View = if (p.kind == Kind.MEDIA) mediaExp else genericExp
+                val v: View = expandedFor(p)
                 v.measure(View.MeasureSpec.makeMeasureSpec(wide, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
                 wide to max(v.measuredHeight, ctx.dpi(84))
@@ -1125,12 +1129,12 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
     private fun bindContent(p: IslandActivity) {
         val accent = accentOf(p)
         val inset = topInset()
-        banner.setCamera(cutoutHalf, inset, pillHeight()); collapsed.setPillHeight(pillHeight()); mediaExp.setTopInset(inset); genericExp.setCamera(cutoutHalf, inset)
+        banner.setCamera(cutoutHalf, inset, pillHeight()); collapsed.setPillHeight(pillHeight()); mediaExp.setTopInset(inset); genericExp.setCamera(cutoutHalf, inset); volumeExp.setCamera(inset)
         PillGradient.apply(aura, sp, accent, small = mode == Mode.COLLAPSED, idle = p.type == ActivityType.IDLE,
             animate = attached && mode != Mode.HIDDEN && !hiding)
         collapsed.bind(p, accent, dots)
         banner.bind(p, accent)
-        if (p.kind == Kind.MEDIA) mediaExp.bind(p, accent) else genericExp.bind(p, accent)
+        when (p.kind) { Kind.MEDIA -> mediaExp.bind(p, accent); Kind.VOLUME -> volumeExp.bind(); else -> genericExp.bind(p, accent) }
         mediaExp.header.setOnClickListener { IslandController.open(p) }
         applyAppearance()
     }
@@ -1138,6 +1142,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
     // ================= View construction =================
 
     private fun buildViews() {
+        banner.onTap = { toggleExpand() }
         root.clipChildren = false
         root.clipToPadding = false
         root.setOnTouchListener { _, e ->
@@ -1180,6 +1185,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         pill.addView(collapsed, FrameLayout.LayoutParams(-1, -1))
 
         expandedHost.addView(mediaExp, FrameLayout.LayoutParams(-1, -2))
+        expandedHost.addView(volumeExp, FrameLayout.LayoutParams(-1, -2))
         expandedHost.addView(genericExp, FrameLayout.LayoutParams(-1, -2))
         expandedHost.visibility = View.GONE
         pill.addView(expandedHost, FrameLayout.LayoutParams(ctx.dpi(300), ctx.dpi(184), Gravity.CENTER))

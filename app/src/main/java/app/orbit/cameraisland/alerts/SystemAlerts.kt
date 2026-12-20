@@ -299,7 +299,7 @@ class SystemAlerts(private val ctx: Context) : IslandModule {
         a.transientMs = 2200
         a.presentation = Presentation.BANNER
         a.anim = Alerts.anim(ctx, AlertType.VOLUME)
-        a.expandable = false
+        a.expandable = true
         IslandController.post(a, announce = IslandController.get("volume") == null)
     }
 

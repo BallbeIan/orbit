@@ -25,6 +25,7 @@ enum class Icon(val key: String, val labelEn: String, val inPicker: Boolean = tr
     // used by the settings UI only
     PALETTE("palette", "Palette", false), MUSIC("music", "Music note", false), TOUCH("touch", "Touch", false),
     SLIDERS("sliders", "Sliders", false), EYE("eye", "Eye", false), WAVEFORM("waveform", "Waveform", false), GEAR("gear", "Gear", false), SEND("send", "Send", false), EXCLAIM("exclaim", "Exclamation", false),
+    MUTE("mute", "Mute", false), HANGUP("hangup", "Hang up", false), CALL("call", "Call", false), CHEVRON("chevron", "Chevron", false), KEYPAD("keypad", "Keypad", false), MORE("more", "More", false), MESSAGE("message", "Message", false),
     PLAY("play", "Play", false), PAUSE("pause", "Pause", false), PREVIOUS("previous", "Previous", false), NEXT("next", "Next", false);
 
     /** Shown name, in the app's language. */
@@ -172,6 +173,34 @@ class IconDrawable(private val icon: Icon, private val color: Int = Color.WHITE)
                 c.drawCircle(12f, 12f, 2.9f, fill)
             }
             Icon.EXCLAIM -> { c.drawLine(12f, 5f, 12f, 13.5f, stroke); c.drawCircle(12f, 18f, 1.4f, fill) }
+            Icon.MUTE -> {
+                r.set(9f, 3f, 15f, 14f); c.drawRoundRect(r, 3f, 3f, stroke)
+                r.set(6f, 8f, 18f, 19f); c.drawArc(r, 20f, 140f, false, stroke)
+                c.drawLine(4f, 4f, 20f, 21f, stroke)
+            }
+            Icon.CALL -> {
+                path.reset(); path.moveTo(6.5f, 4f); path.lineTo(10f, 4f); path.lineTo(11.2f, 8.2f); path.lineTo(9.3f, 9.8f)
+                path.cubicTo(10.2f, 12f, 12f, 13.8f, 14.2f, 14.7f); path.lineTo(15.8f, 12.8f); path.lineTo(20f, 14f)
+                path.lineTo(20f, 17.5f); path.cubicTo(20f, 19f, 19f, 20f, 17.5f, 20f)
+                path.cubicTo(10.5f, 20f, 4f, 13.5f, 4f, 6.5f); path.cubicTo(4f, 5f, 5f, 4f, 6.5f, 4f); path.close()
+                c.drawPath(path, fill)
+            }
+            Icon.HANGUP -> {
+                c.save(); c.rotate(135f, 12f, 12f)
+                path.reset(); path.moveTo(6.5f, 4f); path.lineTo(10f, 4f); path.lineTo(11.2f, 8.2f); path.lineTo(9.3f, 9.8f)
+                path.cubicTo(10.2f, 12f, 12f, 13.8f, 14.2f, 14.7f); path.lineTo(15.8f, 12.8f); path.lineTo(20f, 14f)
+                path.lineTo(20f, 17.5f); path.cubicTo(20f, 19f, 19f, 20f, 17.5f, 20f)
+                path.cubicTo(10.5f, 20f, 4f, 13.5f, 4f, 6.5f); path.cubicTo(4f, 5f, 5f, 4f, 6.5f, 4f); path.close()
+                c.drawPath(path, fill); c.restore()
+            }
+            Icon.CHEVRON -> poly(c, stroke, 6f, 9f, 12f, 15f, 18f, 9f)
+            Icon.KEYPAD -> for (i in 0..2) for (j in 0..2) c.drawCircle(6.5f + i * 5.5f, 6.5f + j * 5.5f, 1.4f, fill)
+            Icon.MORE -> for (i in 0..2) c.drawCircle(5.5f + i * 6.5f, 12f, 1.7f, fill)
+            Icon.MESSAGE -> {
+                r.set(4f, 5f, 20f, 17f); c.drawRoundRect(r, 3f, 3f, stroke)
+                poly(c, stroke, 8f, 17f, 8f, 21f, 12f, 17f)
+                c.drawLine(8f, 10f, 16f, 10f, stroke); c.drawLine(8f, 13f, 13f, 13f, stroke)
+            }
             Icon.PLAY -> rounded(c, 8.5f, 5.5f, 8.5f, 18.5f, 18.5f, 12f)
             Icon.PAUSE -> {
                 r.set(7f, 5.5f, 10.5f, 18.5f); c.drawRoundRect(r, 1.4f, 1.4f, fill)

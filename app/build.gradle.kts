@@ -19,8 +19,8 @@ android {
         applicationId = "app.orbit.cameraisland"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
-        versionName = "3.19"
+        versionCode = 27
+        versionName = "3.20"
     }
 
     signingConfigs {

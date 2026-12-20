@@ -80,7 +80,7 @@ object Alerts {
             a.trailing = Trailing.Label(short ?: title)
         }
         a.anim = anim(ctx, t)
-        a.expandable = false
+        a.expandable = true
         IslandController.post(a, announce = true)
     }
 
