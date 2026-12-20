@@ -14,7 +14,7 @@ object AppearanceScreen {
         ui.slider("Pill width", Prefs.WIDTH, Prefs.DEFAULT_WIDTH, 100, 320)
         ui.slider("Corner roundness", Prefs.CORNER, 100, 0, 100, "%")
         ui.section("Colour")
-        ui.colors("Background", Prefs.BG_COLOR, android.graphics.Color.BLACK, Palette.BG)
+        ui.colors("Background", Prefs.BG_COLOR, app.orbit.cameraisland.island.SMOKE, Palette.BG)
         ui.slider("Opacity", Prefs.BG_ALPHA, 100, 30, 100, "%")
         ui.choice("Outline", Prefs.OUTLINE, "none", listOf("none" to "None", "accent" to "Accent colour"))
         ui.toggle("Glow in the accent colour", Prefs.GLOW, false)

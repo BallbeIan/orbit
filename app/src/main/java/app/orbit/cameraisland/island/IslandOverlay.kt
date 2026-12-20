@@ -146,7 +146,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
     private val rightSec = SecondaryPill(ctx)
     private val pill = FrameLayout(ctx)
     private val aura = AuraView(ctx)
-    private val pillBg = GradientDrawable().apply { setColor(Color.BLACK) }
+    private val pillBg = GradientDrawable().apply { setColor(SMOKE) }
     private val collapsed = CollapsedView(ctx)
     /** Off-screen twin used only to measure how wide another activity's collapsed pill would be. */
     private val probe = CollapsedView(ctx)
@@ -601,7 +601,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
     private fun windowY() = ctx.dpi(sp.int(Prefs.OFFSET, Prefs.DEFAULT_OFFSET)) - glowPad()
 
     private fun bgColor(): Int {
-        val base = sp.int(Prefs.BG_COLOR, Color.BLACK)
+        val base = sp.int(Prefs.BG_COLOR, SMOKE)
         val a = (sp.int(Prefs.BG_ALPHA, 100) * 255 / 100).coerceIn(0, 255)
         return Color.argb(a, Color.red(base), Color.green(base), Color.blue(base))
     }
@@ -615,8 +615,11 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         } else null
     }
 
-    private fun accentOf(a: IslandActivity): Int =
-        if (sp.bool(Prefs.WALLPAPER_ACCENT, false)) wallpaperAccent ?: a.accent else a.accent
+    private fun accentOf(a: IslandActivity): Int = when {
+        sp.bool(Prefs.WALLPAPER_ACCENT, false) -> wallpaperAccent ?: a.accent
+        a.type == ActivityType.ALERT || a.type == ActivityType.VOLUME || a.type == ActivityType.INDICATOR -> ICE
+        else -> a.accent
+    }
 
     private fun strokeColor(a: IslandActivity?): Int =
         if (sp.str(Prefs.OUTLINE, "none") == "accent" && a != null) accentOf(a) else 0

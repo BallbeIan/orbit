@@ -81,7 +81,7 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
         override fun onInterceptTouchEvent(e: MotionEvent) = true   // the real views must not react in a preview
     }
     private val secondary = FrameLayout(act)
-    private val secondaryBg = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.BLACK) }
+    private val secondaryBg = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(app.orbit.cameraisland.island.SMOKE) }
     private val secondaryRing = RingView(act)
 
     // ---- chrome ----
@@ -365,7 +365,7 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
     }
 
     private fun bgColor(): Int {
-        val base = sp.int(Prefs.BG_COLOR, Color.BLACK)
+        val base = sp.int(Prefs.BG_COLOR, app.orbit.cameraisland.island.SMOKE)
         val a = sp.int(Prefs.BG_ALPHA, 100) * 255 / 100
         return Color.argb(a, Color.red(base), Color.green(base), Color.blue(base))
     }

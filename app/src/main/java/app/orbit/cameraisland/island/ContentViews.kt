@@ -326,7 +326,7 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
         slimBar(ctx, seek, 5f, 12f)
         seek.max = 1000
         seek.progressBackgroundTintList = ColorStateList.valueOf(Color.argb(56, 255, 255, 255))
-        seek.thumbTintList = ColorStateList.valueOf(BONE)
+        seek.thumbTintList = ColorStateList.valueOf(ICE)
         seek.setPadding(ctx.dpi(6), ctx.dpi(10), ctx.dpi(6), ctx.dpi(4))
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
@@ -350,7 +350,7 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
         val controls = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER }
         prev.setImageDrawable(IconDrawable(Icon.PREVIOUS, Color.WHITE))
         next.setImageDrawable(IconDrawable(Icon.NEXT, Color.WHITE))
-        play.setImageDrawable(IconDrawable(Icon.PLAY, Color.WHITE))
+        play.setImageDrawable(IconDrawable(Icon.PLAY, SMOKE))
         controls.addView(prev, control(prev, 56, 0.22f, disc = false) { IslandController.mediaPrevious() })
         controls.addView(play, control(play, 68, 0.2f, disc = true) { IslandController.mediaPlayPause() })
         controls.addView(next, control(next, 56, 0.22f, disc = false) { IslandController.mediaNext() })
@@ -362,7 +362,7 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
     private fun control(b: ImageButton, sizeDp: Int, padFrac: Float, disc: Boolean, onClick: () -> Unit): LayoutParams {
         val face = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(if (disc) Color.argb(36, 255, 255, 255) else Color.TRANSPARENT)
+            setColor(if (disc) ICE else Color.argb(24, 170, 215, 240))
         }
         // round mask, or the press highlight flashes as a square
         val mask = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
@@ -384,13 +384,13 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
         art.setImageDrawable(iconOf(a))
         wave.barColor = accent
         wave.playing = m.playing
-        seek.progressTintList = ColorStateList.valueOf(BONE)
+        seek.progressTintList = ColorStateList.valueOf(ICE)
         if (title.text.toString() != m.title) title.text = m.title
         artist.text = m.artist
         artist.visibility = if (m.artist.isEmpty()) GONE else VISIBLE
         if (shownPlaying != m.playing) {
             shownPlaying = m.playing
-            play.setImageDrawable(IconDrawable(if (m.playing) Icon.PAUSE else Icon.PLAY, Color.WHITE))
+            play.setImageDrawable(IconDrawable(if (m.playing) Icon.PAUSE else Icon.PLAY, SMOKE))
         }
         val a2 = if (m.live) 1f else 0.35f
         prev.alpha = a2; next.alpha = a2
@@ -470,7 +470,7 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
 
         bar.max = 1000
         slimBar(ctx, bar, 3f)
-        bar.progressBackgroundTintList = ColorStateList.valueOf(Color.argb(56, 255, 255, 255))
+        bar.progressBackgroundTintList = ColorStateList.valueOf(Color.argb(44, 170, 225, 245))
         addView(bar, LayoutParams(-1, ctx.dpi(4)).apply { topMargin = ctx.dpi(14) })
 
         buttons.orientation = HORIZONTAL
@@ -486,14 +486,14 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
         replyField.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         replyField.imeOptions = EditorInfo.IME_ACTION_SEND
         replyField.setPadding(ctx.dpi(16), 0, ctx.dpi(16), 0)
-        replyField.background = glassShape(ctx, Color.argb(14, 241, 237, 228))
+        replyField.background = glassShape(ctx, Color.argb(26, 170, 215, 240))
         // Overlay windows are not focusable by default; ask for focus the moment the field is touched.
         replyField.setOnTouchListener { _, e ->
             if (e.action == MotionEvent.ACTION_DOWN) onWantKeyboard()
             false
         }
         replyField.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEND) { sendReply(); true } else false }
-        replySend.setImageDrawable(IconDrawable(Icon.SEND, Color.WHITE))
+        replySend.setImageDrawable(IconDrawable(Icon.SEND, SMOKE))
         replySend.scaleType = ImageView.ScaleType.FIT_CENTER
         replySend.setPadding(ctx.dpi(10), ctx.dpi(10), ctx.dpi(10), ctx.dpi(10))
         replySend.setOnClickListener { sendReply() }
@@ -554,7 +554,7 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
         if (a.progress >= 0f) {
             bar.visibility = VISIBLE
             bar.progress = (a.progress * 1000).toInt()
-            bar.progressTintList = ColorStateList.valueOf(accent)
+            bar.progressTintList = ColorStateList.valueOf(ICE)
         } else bar.visibility = GONE
 
         buttons.removeAllViews()
@@ -569,7 +569,7 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
         reply = a.reply
         replyRow.visibility = if (a.reply == null) GONE else VISIBLE
         replyField.hint = a.reply?.hint ?: ""
-        replySend.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(vivid(accent)) }
+        replySend.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ICE) }
     }
 
     /** Neutral actions are capsules tinted with the accent; actions with their own colour (answer / decline) are solid. */
@@ -581,7 +581,7 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
             gravity = Gravity.CENTER
             setPadding(context.dpi(10), 0, context.dpi(10), 0)
             background = RippleDrawable(ColorStateList.valueOf(Color.argb(60, 255, 255, 255)),
-                if (b.color == 0) glassShape(context, fill, 100f, edge = false).apply { setStroke(context.dpi(1), Color.argb(80, 241, 237, 228)) }
+                if (b.color == 0) glassShape(context, fill, 100f, edge = false).apply { setStroke(context.dpi(1), Color.argb(44, 170, 225, 245)) }
                 else glassShape(context, fill, 100f, edge = false), null)
             b.icon?.invoke()?.let {
                 val s = context.dpi(18)

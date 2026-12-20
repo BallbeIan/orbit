@@ -26,7 +26,7 @@ import app.orbit.cameraisland.settings.ScreenPrefs
 class AuraView(ctx: Context) : View(ctx) {
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = ctx.dp(1f); color = Color.argb(34, 255, 255, 255) }
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = ctx.dp(1f); color = Color.argb(52, 170, 225, 245) }
     private val clip = Path()
     private val rect = RectF()
     private var shownColor = Color.WHITE
@@ -91,7 +91,7 @@ class AuraView(ctx: Context) : View(ctx) {
                 intArrayOf(col, tint(col, a * 6 / 10), tint(col, a * 3 / 10)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
             else RadialGradient(w * 0.14f, h * 0.3f, maxOf(w * 0.55f, h * 1.0f), col, Color.TRANSPARENT, Shader.TileMode.CLAMP)
             c.drawRect(rect, glow)
-            sheen.shader = LinearGradient(0f, 0f, 0f, h * 0.5f, Color.argb(18, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            sheen.shader = LinearGradient(0f, 0f, 0f, h * 0.5f, Color.argb(40, 160, 215, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
             c.drawRect(rect, sheen)
         }
         c.restore()
@@ -141,9 +141,15 @@ object PillGradient {
 // ---------------- shared look: colours, type scale, shapes ----------------
 
 /** Bone: the island's text colour, a touch warmer than pure white so it sits softly on OLED black. */
-val BONE = Color.rgb(241, 237, 228)
-val WHITE_70 = Color.argb(178, 241, 237, 228)
-val WHITE_50 = Color.argb(128, 241, 237, 228)
+val BONE = Color.rgb(232, 243, 248)
+val WHITE_70 = Color.argb(178, 232, 243, 248)
+val WHITE_50 = Color.argb(128, 232, 243, 248)
+
+/** Smoked glass: the island's default surface, a blue-black. */
+val SMOKE = Color.rgb(9, 18, 28)
+
+/** Ice: the one accent for controls and system activities (alerts, volume): a pale cyan. */
+val ICE = Color.rgb(125, 226, 240)
 
 /** Mixes [from] towards [to] by [f] (0..1), colour channels only. */
 fun mix(from: Int, to: Int, f: Float): Int {
@@ -204,5 +210,5 @@ fun styleIconTile(v: android.widget.ImageView, a: IslandActivity, accent: Int, s
 /** Translucent capsule or circle with a hairline edge. */
 fun glassShape(ctx: Context, fill: Int, radiusDp: Float = 100f, edge: Boolean = true) = GradientDrawable().apply {
     setColor(fill); cornerRadius = ctx.dp(radiusDp)
-    if (edge) setStroke(ctx.dpi(1), Color.argb(26, 255, 255, 255))
+    if (edge) setStroke(ctx.dpi(1), Color.argb(40, 170, 225, 245))
 }

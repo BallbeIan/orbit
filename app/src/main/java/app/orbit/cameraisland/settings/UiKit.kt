@@ -352,7 +352,7 @@ class ChevronDown(color: Int) : Drawable() {
 }
 
 object Palette {
-    val BG = listOf(Color.BLACK, Color.rgb(28, 28, 30), Color.rgb(10, 24, 56), Color.rgb(40, 12, 48), Color.rgb(8, 40, 28), Color.rgb(60, 14, 20), Color.rgb(70, 70, 76))
+    val BG = listOf(app.orbit.cameraisland.island.SMOKE, Color.BLACK, Color.rgb(28, 28, 30), Color.rgb(10, 24, 56), Color.rgb(40, 12, 48), Color.rgb(8, 40, 28), Color.rgb(60, 14, 20), Color.rgb(70, 70, 76))
     val ACCENT = listOf(
         Color.rgb(48, 209, 88), Color.rgb(10, 132, 255), Color.rgb(255, 69, 58), Color.rgb(255, 159, 10),
         Color.rgb(255, 214, 10), Color.rgb(191, 90, 242), Color.rgb(100, 210, 255), Color.rgb(255, 255, 255),
