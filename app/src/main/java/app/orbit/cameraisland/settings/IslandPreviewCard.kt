@@ -256,9 +256,10 @@ class IslandPreviewCard(private val act: Activity) : FrameLayout(act), SharedPre
 
     private fun bind(d: Demo, a: IslandActivity) {
         val inset = act.dpi(12)       // the preview pill is below the camera, so only a little top clearance
+        val ph = act.dpi(sp.int(Prefs.PILL_HEIGHT, 36))
         when (d) {
-            Demo.MUSIC_PILL -> collapsed.bind(a, a.accent, emptyList())
-            Demo.MESSAGE, Demo.CHARGING, Demo.VOLUME -> { banner.setCamera(0, inset); banner.bind(a, a.accent) }
+            Demo.MUSIC_PILL -> { collapsed.setPillHeight(ph); collapsed.bind(a, a.accent, emptyList()) }
+            Demo.MESSAGE, Demo.CHARGING, Demo.VOLUME -> { banner.setCamera(0, inset, ph); banner.bind(a, a.accent) }
             Demo.MUSIC_OPEN -> { mediaExp.setTopInset(0); mediaExp.bind(a, a.accent) }
             Demo.TIMER -> { genericExp.setCamera(0, inset); genericExp.bind(a, a.accent) }
         }

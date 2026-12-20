@@ -86,6 +86,15 @@ class CollapsedView(ctx: Context) : LinearLayout(ctx) {
         addView(trailingHost, LayoutParams(-2, -2))
     }
 
+    /**
+     * The icon circle sits the same distance from the left end as from the top and bottom, so it is concentric with the
+     * rounded end of the pill (the pill's height can be changed in settings, so this is not a fixed number).
+     */
+    fun setPillHeight(h: Int) {
+        val inset = ((h - context.dpi(26)) / 2).coerceAtLeast(0)
+        if (paddingLeft != inset) setPadding(inset, 0, paddingRight, 0)
+    }
+
     fun bind(a: IslandActivity, accent: Int, indicatorDots: List<Int>) {
         // glyphs sit in an accent-tinted disc, app icons / art stay full-bleed: same rule as the banner and expanded views
         if (a.isGlyph) {
@@ -136,8 +145,9 @@ class CollapsedView(ctx: Context) : LinearLayout(ctx) {
  * Banner (alerts, peeks, volume). One layout for all of them, built around the camera:
  *   [icon]  (camera)  [title / value]
  *   message text, or the volume bar, underneath
- * The strip beside the camera holds only the icon and the main line (sender, alert name, volume number); the details
- * sit below, clear of the camera.
+ * The icon is a circle in the top-left corner, the same distance from the left and top edges as in the collapsed pill
+ * (so it lines up with the camera and nests into the rounded corner). The main line (sender, alert name, volume number)
+ * sits just right of the camera; the details go below, clear of the camera.
  */
 class BannerView(ctx: Context) : LinearLayout(ctx) {
     private val top = LinearLayout(ctx)
@@ -153,26 +163,30 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
     private var volume: VolumeInfo? = null
     private var camHalf = 0
     private var camH = 0
+    private var pillH = 0
     private var isVol = false
 
     init {
         orientation = VERTICAL
-        setPadding(ctx.dpi(18), 0, ctx.dpi(18), ctx.dpi(10))
+        setPadding(0, 0, 0, ctx.dpi(10))
         top.orientation = HORIZONTAL
         top.addView(topLeft, LayoutParams(0, -1, 1f))
         top.addView(topGap, LayoutParams(ctx.dpi(28), 1))
         top.addView(topRight, LayoutParams(0, -1, 1f))
         addView(top, LayoutParams(-1, ctx.dpi(30)))
-        addView(below, LayoutParams(-1, -2))
+        addView(below, LayoutParams(-1, -2).apply { marginStart = ctx.dpi(18); marginEnd = ctx.dpi(18) })
 
-        topLeft.addView(icon, FrameLayout.LayoutParams(ctx.dpi(24), ctx.dpi(24), Gravity.END or Gravity.CENTER_VERTICAL))
+        topLeft.addView(icon, FrameLayout.LayoutParams(ctx.dpi(26), ctx.dpi(26), Gravity.START or Gravity.TOP))
 
         Type.title(title, 15f)
         title.isSingleLine = true
         title.ellipsize = TextUtils.TruncateAt.END
-        topRight.addView(title, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL))
+        // both fill a pill-height strip and centre their text in it, so they share the icon's centre line
+        title.gravity = Gravity.CENTER_VERTICAL
+        topRight.addView(title, FrameLayout.LayoutParams(-2, ctx.dpi(36), Gravity.START or Gravity.TOP))
         Type.number(value, 13f)
-        topRight.addView(value, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL))
+        value.gravity = Gravity.CENTER_VERTICAL
+        topRight.addView(value, FrameLayout.LayoutParams(-2, ctx.dpi(36), Gravity.START or Gravity.TOP))
 
         Type.body(sub)
         sub.maxLines = 2
@@ -201,29 +215,36 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
     fun volumeWidthPx(maxW: Int) = minOf(maxW, maxOf(context.dpi(200), gapPx() + context.dpi(130)))
 
     private fun applyTop() {
-        val h = maxOf(camH, context.dpi(26))
+        val ph = if (pillH > 0) pillH else context.dpi(36)
+        val h = maxOf(camH, ph)
         val g = gapPx()
+        val d = context.dpi(26)
+        val inset = ((ph - d) / 2).coerceAtLeast(0)
         val lp = top.layoutParams as LayoutParams
         if (lp.height != h || topGap.layoutParams.width != g) {
             lp.height = h; topGap.layoutParams = LayoutParams(g, 1); top.layoutParams = lp; requestLayout()
         }
+        (icon.layoutParams as FrameLayout.LayoutParams).also { it.marginStart = inset; it.topMargin = inset }
+        for (t in listOf(title, value)) (t.layoutParams as FrameLayout.LayoutParams).height = ph
     }
 
-    /** [inset] = space down to below the camera; the strip beside the camera is the same height. */
-    fun setCamera(half: Int, inset: Int) {
+    /** [inset] = space down to below the camera; [pillHeight] = the collapsed pill's height, the icon's reference. */
+    fun setCamera(half: Int, inset: Int, pillHeight: Int = 0) {
         camHalf = half
         camH = maxOf(inset - context.dpi(6), context.dpi(12))
+        pillH = pillHeight
         applyTop()
     }
 
     /** Natural width: the camera gap plus room for the icon / the main line on each side, or the message, if wider. */
     override fun onMeasure(w: Int, h: Int) {
         if (MeasureSpec.getMode(w) == MeasureSpec.UNSPECIFIED) {
-            val side = maxOf(context.dpi(24) + context.dpi(6),
+            val ph = if (pillH > 0) pillH else context.dpi(36)
+            val side = maxOf(((ph - context.dpi(26)) / 2).coerceAtLeast(0) + context.dpi(26) + context.dpi(8),
                 title.paint.measureText(title.text.toString()).toInt() + context.dpi(6)).coerceAtMost(context.dpi(170))
             val strip = gapPx() + 2 * side
             val msg = if (sub.visibility == VISIBLE) minOf(sub.paint.measureText(sub.text.toString()).toInt() + context.dpi(6), context.dpi(230)) else 0
-            val want = maxOf(strip, msg) + paddingLeft + paddingRight
+            val want = maxOf(strip, msg + context.dpi(36))
             super.onMeasure(MeasureSpec.makeMeasureSpec(want, MeasureSpec.EXACTLY), h)
         } else super.onMeasure(w, h)
     }
@@ -232,12 +253,10 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         val v = a.volume
         isVol = a.kind == Kind.VOLUME && v != null
         volume = v
-        val d = context.dpi(if (isVol) 20 else 24)
-        (icon.layoutParams as FrameLayout.LayoutParams).also { it.width = d; it.height = d }
-        styleIconTile(icon, a, accent, 24)
-        if (isVol) { icon.background = null; icon.setPadding(0, 0, 0, 0) }
+        styleIconTile(icon, a, accent, 26)
+        if (isVol) { icon.background = null; icon.setPadding(context.dpi(3), context.dpi(3), context.dpi(3), context.dpi(3)) }
         icon.setImageDrawable(iconOf(a))
-        setPadding(context.dpi(18), 0, context.dpi(18), context.dpi(if (isVol) 6 else 10))
+        setPadding(0, 0, 0, context.dpi(if (isVol) 6 else 10))
         title.text = a.title
         sub.text = a.subtitle
         applyTop()
