@@ -78,11 +78,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
                     wakeOnly = false
                     creditShownTime()
                 }
-                Intent.ACTION_SCREEN_ON -> {
-                    screenOn = true; overlay?.setPaused(false); a11y?.refreshWindowState()
-                    primarySince = SystemClock.uptimeMillis()   // time with the screen off doesn't count as shown
-                    releaseParked()
-                }
+                Intent.ACTION_SCREEN_ON -> onScreenOn()
                 Intent.ACTION_USER_PRESENT -> cancelWakeScreenOff()   // unlocked: leave the screen on
             }
             recompute()
@@ -169,6 +165,13 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
 
     private const val PARK_MAX_MS = 15 * 60_000L
 
+    /** Everything that has to happen when the screen comes on (also used when a missed SCREEN_ON is noticed late). */
+    private fun onScreenOn() {
+        screenOn = true; overlay?.setPaused(false); a11y?.refreshWindowState()
+        primarySince = SystemClock.uptimeMillis()   // time with the screen off doesn't count as shown
+        releaseParked()
+    }
+
     /** Credits the main pill with the time it has been on screen so far. */
     private fun creditShownTime() {
         val now = SystemClock.uptimeMillis()
@@ -209,7 +212,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
     private fun wakeScreenFor(a: IslandActivity) {
         // trust the real screen state, not the remembered one: a missed SCREEN_OFF would otherwise block every wake
         val interactive = app.getSystemService(PowerManager::class.java).isInteractive
-        screenOn = interactive
+        if (interactive && !screenOn) onScreenOn() else if (!interactive) screenOn = false
         if (interactive || !enabled) return
         val call = a.type == ActivityType.CALL
         val style = when {
@@ -290,6 +293,11 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
         if (!a.isTransient) return
         val r = object : Runnable {
             override fun run() {
+                if (screenOn && panelOpen) {
+                    // The island is tucked away while the quick-settings panel is open, so this alert has not been
+                    // seen (a Wi-Fi / Bluetooth / hotspot toggle fires right under the panel): keep it for when it closes.
+                    expiry.remove(a.id); parked.add(a.id); return
+                }
                 if (!screenOn) {
                     expiry.remove(a.id)
                     // never seen (arrived with the screen off): keep it for when the screen comes on; seen: it's done
@@ -427,6 +435,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
         val dots = inds.filter { it.id != p?.id && it.id != s?.id }.map { (it.trailing as? Trailing.Dot)?.color ?: it.accent }
 
         o.setSuppressed(!visibleNow())
+        if (screenOn && !panelOpen && parked.isNotEmpty()) releaseParked()   // the panel closed: show what it hid
         val announce = p != null && announceId == p.id
         if (announce) announceId = null
         o.render(p, s, dots, announce)
