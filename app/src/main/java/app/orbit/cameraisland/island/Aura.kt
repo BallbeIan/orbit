@@ -131,8 +131,8 @@ object PillGradient {
         aura.fadeIntensity(when {
             custom -> sp.int(Prefs.PILL_GRADIENT_STRENGTH, 50) / 100f
             idle -> 0f
-            small -> 0.28f
-            else -> 0.36f
+            small -> 0.16f
+            else -> 0.2f
         }, animate)
         aura.setAccent(if (custom) color(sp, accent) else accent, animate)
     }
@@ -140,8 +140,10 @@ object PillGradient {
 
 // ---------------- shared look: colours, type scale, shapes ----------------
 
-val WHITE_70 = Color.argb(178, 255, 255, 255)
-val WHITE_50 = Color.argb(128, 255, 255, 255)
+/** Bone: the island's text colour, a touch warmer than pure white so it sits softly on OLED black. */
+val BONE = Color.rgb(241, 237, 228)
+val WHITE_70 = Color.argb(178, 241, 237, 228)
+val WHITE_50 = Color.argb(128, 241, 237, 228)
 
 /** Mixes [from] towards [to] by [f] (0..1), colour channels only. */
 fun mix(from: Int, to: Int, f: Float): Int {
@@ -155,13 +157,29 @@ fun tint(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.gre
 val IslandActivity.isGlyph get() = type in setOf(
     ActivityType.ALERT, ActivityType.BATTERY_ALERT, ActivityType.VOLUME, ActivityType.CHARGING, ActivityType.INDICATOR)
 
-/** The type scale used everywhere inside the island. */
+/**
+ * The type scale used everywhere inside the island: Instrument Sans (bundled, so the island looks the same on every
+ * phone), Regular for details and Medium for names and numbers. Falls back to the system font if it cannot load.
+ */
 object Type {
-    private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    fun title(v: TextView, sp: Float = 17f) { styleText(v, sp, Color.WHITE); v.typeface = medium; v.letterSpacing = -0.015f }
-    fun body(v: TextView, sp: Float = 14f) { styleText(v, sp, WHITE_70); v.letterSpacing = -0.005f }
-    fun caption(v: TextView) { styleText(v, 12f, WHITE_50); v.fontFeatureSettings = "tnum" }
-    fun number(v: TextView, sp: Float) { styleText(v, sp, Color.WHITE); v.typeface = medium; v.fontFeatureSettings = "tnum"; v.letterSpacing = -0.02f }
+    private var regular: Typeface? = null
+    private var medium: Typeface? = null
+
+    private fun load(ctx: Context) {
+        if (regular != null) return
+        fun build(weight: Int, fallback: String): Typeface = try {
+            Typeface.Builder(ctx.assets, "fonts/InstrumentSans.ttf").setFontVariationSettings("'wght' $weight, 'wdth' 100").build()
+        } catch (_: Throwable) { null } ?: Typeface.create(fallback, Typeface.NORMAL)
+        regular = build(400, "sans-serif")
+        medium = build(560, "sans-serif-medium")
+    }
+
+    private fun TextView.use(bold: Boolean) { load(context); typeface = if (bold) medium else regular }
+
+    fun title(v: TextView, sp: Float = 17f) { styleText(v, sp, BONE); v.use(true); v.letterSpacing = -0.01f }
+    fun body(v: TextView, sp: Float = 14f) { styleText(v, sp, WHITE_70); v.use(false); v.letterSpacing = 0f }
+    fun caption(v: TextView) { styleText(v, 12f, WHITE_50); v.use(false); v.fontFeatureSettings = "tnum" }
+    fun number(v: TextView, sp: Float) { styleText(v, sp, BONE); v.use(true); v.fontFeatureSettings = "tnum"; v.letterSpacing = -0.01f }
 }
 
 /**

@@ -56,7 +56,7 @@ private const val HISTORY_MAX_DP = 168
 
 /** The small pill: [icon] ........ [trailing]. */
 class CollapsedView(ctx: Context) : LinearLayout(ctx) {
-    val lead = ImageView(ctx)
+    val lead = RingIconView(ctx)
     val wave = WaveView(ctx)
     val ring = RingView(ctx)
     val timer = TextView(ctx)
@@ -69,9 +69,7 @@ class CollapsedView(ctx: Context) : LinearLayout(ctx) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        lead.scaleType = ImageView.ScaleType.CENTER_CROP
-        roundClip(lead, 0f, oval = true)
-        addView(lead, LayoutParams(ctx.dpi(26), ctx.dpi(26)))
+        addView(lead, LayoutParams(ctx.dpi(ICON_DP), ctx.dpi(ICON_DP)))
         addView(View(ctx), LayoutParams(0, 1, 1f))
         Type.number(timer, 14f)
         Type.title(label, 13f)
@@ -91,20 +89,14 @@ class CollapsedView(ctx: Context) : LinearLayout(ctx) {
      * rounded end of the pill (the pill's height can be changed in settings, so this is not a fixed number).
      */
     fun setPillHeight(h: Int) {
-        val inset = ((h - context.dpi(26)) / 2).coerceAtLeast(0)
+        val inset = ((h - context.dpi(ICON_DP)) / 2).coerceAtLeast(0)
         if (paddingLeft != inset) setPadding(inset, 0, paddingRight, 0)
     }
 
     fun bind(a: IslandActivity, accent: Int, indicatorDots: List<Int>) {
-        // glyphs sit in an accent-tinted disc, app icons / art stay full-bleed: same rule as the banner and expanded views
-        if (a.isGlyph) {
-            lead.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(tint(accent, 90)) }
-            lead.scaleType = ImageView.ScaleType.FIT_CENTER
-            val pd = context.dpi(5); lead.setPadding(pd, pd, pd, pd)
-        } else {
-            roundClip(lead, 0f, oval = true); lead.scaleType = ImageView.ScaleType.CENTER_CROP; lead.setPadding(0, 0, 0, 0)
-        }
-        lead.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; lead.clipToOutline = true
+        // album art, app icon or line glyph in a circle, wrapped in the accent ring
+        lead.style(a, accent, ICON_DP)
+        lead.fraction = ringFractionOf(a)
         lead.setImageDrawable(iconOf(a))
         lead.visibility = if (a.type == ActivityType.IDLE) INVISIBLE else VISIBLE
         bindTrailing(a, accent, indicatorDots)
@@ -143,11 +135,12 @@ class CollapsedView(ctx: Context) : LinearLayout(ctx) {
 
 /**
  * Banner (alerts, peeks, volume). One layout for all of them, built around the camera:
- *   [icon]  (camera)  [title / value]
- *   message text, or the volume bar, underneath
- * The icon is a circle in the top-left corner, the same distance from the left and top edges as in the collapsed pill
- * (so it lines up with the camera and nests into the rounded corner). The main line (sender, alert name, volume number)
- * sits just right of the camera; the details go below, clear of the camera.
+ *   (icon)  [camera]  main line
+ *   details underneath
+ * The icon is a ring-wrapped circle in the top-left corner, the same distance from the left and top edges as in the
+ * collapsed pill (so it lines up with the camera and nests into the rounded corner). The main line (sender, alert name,
+ * volume number) sits just right of the camera; the details go below, clear of the camera.
+ * Volume is only the strip: the ring around the icon is the level, and dragging sideways across the island changes it.
  */
 class BannerView(ctx: Context) : LinearLayout(ctx) {
     private val top = LinearLayout(ctx)
@@ -155,16 +148,18 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
     private val topGap = View(ctx)
     private val topRight = FrameLayout(ctx)
     private val below = FrameLayout(ctx)
-    val icon = ImageView(ctx)
+    val icon = RingIconView(ctx)
     private val title = TextView(ctx)
     private val sub = TextView(ctx)
     private val value = TextView(ctx)
-    private val seek = SeekBar(ctx)
     private var volume: VolumeInfo? = null
     private var camHalf = 0
     private var camH = 0
     private var pillH = 0
     private var isVol = false
+    private var pct = 0
+    private var downX = 0f
+    private var startPct = 0
 
     init {
         orientation = VERTICAL
@@ -176,7 +171,7 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         addView(top, LayoutParams(-1, ctx.dpi(30)))
         addView(below, LayoutParams(-1, -2).apply { marginStart = ctx.dpi(18); marginEnd = ctx.dpi(18) })
 
-        topLeft.addView(icon, FrameLayout.LayoutParams(ctx.dpi(26), ctx.dpi(26), Gravity.START or Gravity.TOP))
+        topLeft.addView(icon, FrameLayout.LayoutParams(ctx.dpi(ICON_DP), ctx.dpi(ICON_DP), Gravity.START or Gravity.TOP))
 
         Type.title(title, 15f)
         title.isSingleLine = true
@@ -184,7 +179,7 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         // both fill a pill-height strip and centre their text in it, so they share the icon's centre line
         title.gravity = Gravity.CENTER_VERTICAL
         topRight.addView(title, FrameLayout.LayoutParams(-2, ctx.dpi(36), Gravity.START or Gravity.TOP))
-        Type.number(value, 13f)
+        Type.number(value, 15f)
         value.gravity = Gravity.CENTER_VERTICAL
         topRight.addView(value, FrameLayout.LayoutParams(-2, ctx.dpi(36), Gravity.START or Gravity.TOP))
 
@@ -192,34 +187,18 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         sub.maxLines = 2
         sub.ellipsize = TextUtils.TruncateAt.END
         below.addView(sub, FrameLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(2) })
-
-        slimBar(ctx, seek, 4f, 0f)
-        seek.setPadding(0, ctx.dpi(9), 0, ctx.dpi(9))   // thin to look at, tall to grab
-        seek.progressBackgroundTintList = ColorStateList.valueOf(Color.argb(56, 255, 255, 255))
-        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
-                if (!fromUser) return
-                volume?.setPercent(p * 5)
-                value.text = "${p * 5}%"
-                IslandController.touchTransient()
-            }
-            override fun onStartTrackingTouch(s: SeekBar?) {}
-            override fun onStopTrackingTouch(s: SeekBar?) {}
-        })
-        below.addView(seek, FrameLayout.LayoutParams(-1, -2))
     }
 
     private fun gapPx() = if (camHalf > 0) camHalf * 2 + context.dpi(12) else context.dpi(28)
 
-    /** Width of the volume banner: just wide enough for the camera gap, the number and a usable bar. */
-    fun volumeWidthPx(maxW: Int) = minOf(maxW, maxOf(context.dpi(200), gapPx() + context.dpi(130)))
+    /** Width of the volume island: the camera gap plus room for the icon on one side and the number on the other. */
+    fun volumeWidthPx(maxW: Int) = minOf(maxW, maxOf(context.dpi(168), gapPx() + 2 * context.dpi(76)))
 
     private fun applyTop() {
         val ph = if (pillH > 0) pillH else context.dpi(36)
         val h = maxOf(camH, ph)
         val g = gapPx()
-        val d = context.dpi(26)
-        val inset = ((ph - d) / 2).coerceAtLeast(0)
+        val inset = ((ph - context.dpi(ICON_DP)) / 2).coerceAtLeast(0)
         val lp = top.layoutParams as LayoutParams
         if (lp.height != h || topGap.layoutParams.width != g) {
             lp.height = h; topGap.layoutParams = LayoutParams(g, 1); top.layoutParams = lp; requestLayout()
@@ -240,7 +219,7 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
     override fun onMeasure(w: Int, h: Int) {
         if (MeasureSpec.getMode(w) == MeasureSpec.UNSPECIFIED) {
             val ph = if (pillH > 0) pillH else context.dpi(36)
-            val side = maxOf(((ph - context.dpi(26)) / 2).coerceAtLeast(0) + context.dpi(26) + context.dpi(8),
+            val side = maxOf(((ph - context.dpi(ICON_DP)) / 2).coerceAtLeast(0) + context.dpi(ICON_DP) + context.dpi(8),
                 title.paint.measureText(title.text.toString()).toInt() + context.dpi(6)).coerceAtMost(context.dpi(170))
             val strip = gapPx() + 2 * side
             val msg = if (sub.visibility == VISIBLE) minOf(sub.paint.measureText(sub.text.toString()).toInt() + context.dpi(6), context.dpi(230)) else 0
@@ -249,31 +228,53 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         } else super.onMeasure(w, h)
     }
 
+    /** Volume only: drag sideways anywhere on the island. A full island width is the whole 0-100% range. */
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (!isVol) return super.onTouchEvent(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = e.x; startPct = pct
+                parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val range = (width * 0.9f).coerceAtLeast(1f)
+                val p = (Math.round((startPct + (e.x - downX) / range * 100f) / 5f) * 5).coerceIn(0, 100)
+                if (p != pct) {
+                    pct = p
+                    volume?.setPercent(p)
+                    value.text = "$p%"
+                    icon.fraction = p / 100f
+                    IslandController.touchTransient()
+                }
+            }
+        }
+        return true
+    }
+
     fun bind(a: IslandActivity, accent: Int) {
         val v = a.volume
         isVol = a.kind == Kind.VOLUME && v != null
         volume = v
-        styleIconTile(icon, a, accent, 26)
-        if (isVol) { icon.background = null; icon.setPadding(context.dpi(3), context.dpi(3), context.dpi(3), context.dpi(3)) }
+        icon.style(a, accent, ICON_DP)
+        icon.fraction = ringFractionOf(a)
         icon.setImageDrawable(iconOf(a))
-        setPadding(0, 0, 0, context.dpi(if (isVol) 6 else 10))
         title.text = a.title
         sub.text = a.subtitle
         applyTop()
         if (isVol && v != null) {
+            pct = v.percent
             title.visibility = GONE
             sub.visibility = GONE
+            below.visibility = GONE
             value.visibility = VISIBLE
-            seek.visibility = VISIBLE
-            seek.max = 20                 // the bar moves in the same 5% steps as the number
-            seek.progress = v.percent / 5
-            seek.progressTintList = ColorStateList.valueOf(Color.WHITE)
             value.text = if (v.muted) tr("Muted") else "${v.percent}%"
+            setPadding(0, 0, 0, 0)
         } else {
             title.visibility = VISIBLE
             value.visibility = GONE
-            seek.visibility = GONE
+            below.visibility = VISIBLE
             sub.visibility = if (a.subtitle.isEmpty()) GONE else VISIBLE
+            setPadding(0, 0, 0, context.dpi(10))
         }
     }
 }
@@ -284,7 +285,7 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
  */
 class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
     val header = LinearLayout(ctx)
-    private val art = ImageView(ctx)
+    private val art = RingIconView(ctx)
     private val title = TextView(ctx)
     private val artist = TextView(ctx)
     private val wave = WaveView(ctx)
@@ -305,9 +306,7 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
         setPadding(ctx.dpi(20), ctx.dpi(16), ctx.dpi(20), ctx.dpi(10))
         header.orientation = HORIZONTAL
         header.gravity = Gravity.CENTER_VERTICAL
-        art.scaleType = ImageView.ScaleType.CENTER_CROP
-        roundClip(art, ctx.dp(16f))
-        header.addView(art, LayoutParams(ctx.dpi(68), ctx.dpi(68)))
+        header.addView(art, LayoutParams(ctx.dpi(72), ctx.dpi(72)))
         val texts = LinearLayout(ctx).apply { orientation = VERTICAL }
         Type.title(title, 18f)
         title.ellipsize = TextUtils.TruncateAt.MARQUEE
@@ -324,7 +323,7 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
         slimBar(ctx, seek, 5f, 12f)
         seek.max = 1000
         seek.progressBackgroundTintList = ColorStateList.valueOf(Color.argb(56, 255, 255, 255))
-        seek.thumbTintList = ColorStateList.valueOf(Color.WHITE)
+        seek.thumbTintList = ColorStateList.valueOf(BONE)
         seek.setPadding(ctx.dpi(6), ctx.dpi(10), ctx.dpi(6), ctx.dpi(4))
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
@@ -378,10 +377,11 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
         val m = a.media ?: return
         info = m
         accentNow = accent
+        art.style(a, accent, 72)
         art.setImageDrawable(iconOf(a))
         wave.barColor = accent
         wave.playing = m.playing
-        seek.progressTintList = ColorStateList.valueOf(Color.WHITE)
+        seek.progressTintList = ColorStateList.valueOf(BONE)
         if (title.text.toString() != m.title) title.text = m.title
         artist.text = m.artist
         artist.visibility = if (m.artist.isEmpty()) GONE else VISIBLE
@@ -398,10 +398,11 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
 
     fun tick() {
         val m = info ?: return
-        if (m.duration <= 0) { progressBox.visibility = INVISIBLE; return }
+        if (m.duration <= 0) { progressBox.visibility = INVISIBLE; art.fraction = -1f; return }
         progressBox.visibility = VISIBLE
         if (dragging) return
         val pos = m.currentPosition()
+        art.fraction = (pos.toFloat() / m.duration).coerceIn(0f, 1f)   // the ring around the cover is the track position
         seek.progress = ((pos * 1000) / m.duration).toInt()
         elapsed.text = fmtClock(pos)
         remaining.text = "-" + fmtClock(m.duration - pos)
@@ -415,7 +416,7 @@ class MediaExpandedView(ctx: Context) : LinearLayout(ctx) {
 class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, private val onDoneTyping: () -> Unit) : LinearLayout(ctx) {
     val header = LinearLayout(ctx)
     private val spacer = View(ctx)
-    private val icon = ImageView(ctx)
+    private val icon = RingIconView(ctx)
     private val title = TextView(ctx)
     private val sub = TextView(ctx)
     private val timer = TextView(ctx)
@@ -465,9 +466,9 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
         addView(historyScroll, LayoutParams(-1, -2).apply { topMargin = ctx.dpi(10) })
 
         bar.max = 1000
-        slimBar(ctx, bar, 5f)
+        slimBar(ctx, bar, 3f)
         bar.progressBackgroundTintList = ColorStateList.valueOf(Color.argb(56, 255, 255, 255))
-        addView(bar, LayoutParams(-1, ctx.dpi(6)).apply { topMargin = ctx.dpi(14) })
+        addView(bar, LayoutParams(-1, ctx.dpi(4)).apply { topMargin = ctx.dpi(14) })
 
         buttons.orientation = HORIZONTAL
         buttons.gravity = Gravity.CENTER
@@ -482,7 +483,7 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
         replyField.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         replyField.imeOptions = EditorInfo.IME_ACTION_SEND
         replyField.setPadding(ctx.dpi(16), 0, ctx.dpi(16), 0)
-        replyField.background = glassShape(ctx, Color.argb(30, 255, 255, 255))
+        replyField.background = glassShape(ctx, Color.argb(14, 241, 237, 228))
         // Overlay windows are not focusable by default; ask for focus the moment the field is touched.
         replyField.setOnTouchListener { _, e ->
             if (e.action == MotionEvent.ACTION_DOWN) onWantKeyboard()
@@ -530,7 +531,8 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
 
     fun bind(a: IslandActivity, accent: Int) {
         accentNow = accent
-        styleIconTile(icon, a, accent, 44)
+        icon.style(a, accent, 44)
+        icon.fraction = ringFractionOf(a)
         icon.setImageDrawable(iconOf(a))
         title.text = a.title
         sub.text = a.subtitle
@@ -569,18 +571,19 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
 
     /** Neutral actions are capsules tinted with the accent; actions with their own colour (answer / decline) are solid. */
     private fun makeButton(b: ActionButton, compact: Boolean): TextView {
-        val fill = if (b.color == 0) tint(accentNow, 64) else b.color
+        val fill = if (b.color == 0) Color.TRANSPARENT else b.color
         return TextView(context).apply {
             text = b.label
             Type.title(this, if (compact) 13f else 15f)
             gravity = Gravity.CENTER
             setPadding(context.dpi(10), 0, context.dpi(10), 0)
             background = RippleDrawable(ColorStateList.valueOf(Color.argb(60, 255, 255, 255)),
-                glassShape(context, fill, 100f, edge = b.color == 0), null)
+                if (b.color == 0) glassShape(context, fill, 100f, edge = false).apply { setStroke(context.dpi(1), Color.argb(80, 241, 237, 228)) }
+                else glassShape(context, fill, 100f, edge = false), null)
             b.icon?.invoke()?.let {
                 val s = context.dpi(18)
                 it.setBounds(0, 0, s, s)
-                it.setTint(Color.WHITE)
+                it.setTint(BONE)
                 setCompoundDrawables(it, null, null, null)
                 compoundDrawablePadding = context.dpi(6)
             }

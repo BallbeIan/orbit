@@ -147,3 +147,5 @@ Bug reports and device reports are very welcome. See [CONTRIBUTING.md](CONTRIBUT
 Orbit is **source-available** under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may read, learn from, modify and build it for personal and other noncommercial use. **Commercial use, including selling or publishing it on an app store, is not permitted without quietloop's permission.** A paid Google Play version is planned by quietloop.
 
 Orbit is an independent project. It is not affiliated with, endorsed by, or sponsored by Apple Inc. "Dynamic Island" is a trademark of Apple Inc.
+
+The island's typeface, [Instrument Sans](https://github.com/Instrument/instrument-sans), is bundled under the SIL Open Font License 1.1 (see [docs/licenses](docs/licenses/InstrumentSans-OFL.txt)).

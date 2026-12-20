@@ -928,6 +928,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
 
     private fun playBannerAnim(p: IslandActivity) {
         val icon = banner.icon
+        icon.sweepIn()
         icon.animate().cancel()
         icon.scaleX = 1f; icon.scaleY = 1f; banner.translationY = 0f
         (icon.drawable as? Animatable)?.start()
