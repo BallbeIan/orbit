@@ -1138,7 +1138,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
     private fun bindContent(p: IslandActivity) {
         val accent = accentOf(p)
         val inset = topInset()
-        banner.cardStyle = true; banner.setPillWidth(ctx.dpi(sp.int(Prefs.WIDTH, Prefs.DEFAULT_WIDTH))); banner.setCamera(cutoutHalf, inset, pillHeight()); collapsed.setPillHeight(pillHeight()); mediaExp.setTopInset(inset); genericExp.setCamera(cutoutHalf, inset); volumeExp.setCamera(inset)
+        banner.cardStyle = true; banner.dropOffset = ctx.dpi(sp.int(Prefs.DROP_OFFSET, -6)); banner.setPillWidth(ctx.dpi(sp.int(Prefs.WIDTH, Prefs.DEFAULT_WIDTH))); banner.setCamera(cutoutHalf, inset, pillHeight()); collapsed.setPillHeight(pillHeight()); mediaExp.setTopInset(inset); genericExp.setCamera(cutoutHalf, inset); volumeExp.setCamera(inset)
         PillGradient.apply(aura, sp, accent, small = mode == Mode.COLLAPSED, idle = p.type == ActivityType.IDLE,
             animate = attached && mode != Mode.HIDDEN && !hiding)
         collapsed.bind(p, accent, dots)

@@ -30,6 +30,7 @@ object AppearanceScreen {
         ui.toggle("Align to the camera automatically", Prefs.AUTO_CAMERA, true,
             "Finds where the front camera is on this screen (punch hole, notch or under-display camera) and centres the island on it.")
         ui.slider("Distance from top", Prefs.OFFSET, Prefs.DEFAULT_OFFSET, 0, 120)
+        ui.slider("Alert and notification card height", Prefs.DROP_OFFSET, -6, -30, 30)
         ui.slider("Fine-tune sideways", Prefs.XOFFSET, 0, -150, 150)
         ui.section("Double pill")
         ui.toggle("Split into two pills", Prefs.DOUBLE_PILL, true,

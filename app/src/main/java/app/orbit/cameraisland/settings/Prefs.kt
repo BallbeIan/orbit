@@ -22,6 +22,8 @@ object Prefs {
 
     // ---- Appearance ----
     const val PILL_HEIGHT = "pill_height_dp"
+    /** How far the notification / alert drop card sits below (+) or above (-) its default spot under the camera, dp. */
+    const val DROP_OFFSET = "drop_offset_dp"
     const val CORNER = "corner_pct"
     const val BG_COLOR = "bg_color"
     const val BG_ALPHA = "bg_alpha_pct"

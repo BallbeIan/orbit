@@ -51,6 +51,7 @@ internal val ES: Map<String, String> = mapOf(
     "Cover screen" to "Pantalla exterior",
     "Shape" to "Forma",
     "Pill height" to "Alto de la píldora",
+    "Alert and notification card height" to "Altura de la tarjeta de alertas y notificaciones",
     "Pill width" to "Ancho de la píldora",
     "Corner roundness" to "Redondez de esquinas",
     "Background" to "Fondo",

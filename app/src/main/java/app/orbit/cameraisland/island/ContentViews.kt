@@ -168,6 +168,10 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
     /** Set by the real island: alerts and notifications drop as a camera pill plus a separate card of rows (the settings preview keeps the plain banner). */
     var cardStyle = false
 
+    /** Shifts the drop card up (negative) or down from its default spot under the camera. */
+    var dropOffset = 0
+        set(v) { if (v != field) { field = v; applyTop() } }
+
     /** Width of the collapsed pill, which the top pill of a drop keeps. */
     fun setPillWidth(w: Int) { if (w != pillW) { pillW = w; requestLayout() } }
 
@@ -253,7 +257,7 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         top.background = null
         val ph = if (pillH > 0) pillH else context.dpi(36)
         // a drop card has no camera pill: its top strip is only the clearance under the camera
-        val h = if (cardNow) maxOf(ph, camH) + context.dpi(4) else ph
+        val h = if (cardNow) maxOf(0, maxOf(ph, camH) + context.dpi(4) + dropOffset) else ph
         val g = gapPx()
         val inset = ((ph - context.dpi(ICON_DP)) / 2).coerceAtLeast(0)
         val lp = top.layoutParams as LayoutParams
