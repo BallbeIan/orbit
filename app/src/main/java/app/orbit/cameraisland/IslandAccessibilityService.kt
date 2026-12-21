@@ -122,6 +122,19 @@ class IslandAccessibilityService : AccessibilityService() {
      * app is full screen (it covers the screen and the status bar's own window is gone). Never looks at window
      * content. Returns whether the panel is open, or null when the window list isn't available.
      */
+    private val recheck = Runnable { refreshWindowState() }
+
+    /**
+     * The window list often lags the event that announced a change: right after a full-screen app closes or the screen
+     * wakes, the status bar window is not listed yet, so the first read still says "full screen" / "panel open" and
+     * nothing re-reads it (the island then stays hidden until something else happens). Read it again shortly after.
+     */
+    fun refreshWindowStateSoon() {
+        keyHandler.removeCallbacks(recheck)
+        keyHandler.postDelayed(recheck, 250)
+        keyHandler.postDelayed(recheck, 900)
+    }
+
     fun refreshWindowState(): Boolean? {
         val list = try { windows } catch (_: Exception) { return null }
         if (list.isEmpty()) return null
@@ -163,12 +176,14 @@ class IslandAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             refreshWindowState()
+            refreshWindowStateSoon()
             return
         }
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         val cls = event.className?.toString() ?: return
         val byWindows = refreshWindowState()
+        refreshWindowStateSoon()
         if (pkg == "com.android.systemui") {
             if (byWindows == null && looksLikePanel(event.text)) IslandController.onSystemPanel(true)
             return

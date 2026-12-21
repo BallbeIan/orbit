@@ -167,7 +167,7 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
 
     /** Everything that has to happen when the screen comes on (also used when a missed SCREEN_ON is noticed late). */
     private fun onScreenOn() {
-        screenOn = true; overlay?.setPaused(false); a11y?.refreshWindowState()
+        screenOn = true; overlay?.setPaused(false); a11y?.refreshWindowState(); a11y?.refreshWindowStateSoon()
         primarySince = SystemClock.uptimeMillis()   // time with the screen off doesn't count as shown
         releaseParked()
     }

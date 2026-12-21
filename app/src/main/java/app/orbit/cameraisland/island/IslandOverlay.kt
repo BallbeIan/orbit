@@ -329,7 +329,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         applyTouchable()
         if (s) {
             if (!attached || mode == Mode.HIDDEN || hiding) { root.visibility = View.INVISIBLE; return }
-            dropOut { if (suppressed) root.visibility = View.INVISIBLE; releaseWindow() }
+            dropOut { if (suppressed) { root.visibility = View.INVISIBLE; releaseWindow() } }
         } else {
             root.visibility = View.VISIBLE
             resetPillTransform()
