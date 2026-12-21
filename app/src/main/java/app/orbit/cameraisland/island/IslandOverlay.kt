@@ -711,7 +711,7 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         val frt = if (fromHidden) 0 else curRt
         val tr = radiusFor(m, h, p)
         val hideSurface = dropCard(m, p)
-        if (!hideSurface) { pillBg.alpha = 255; aura.visibility = View.VISIBLE }
+        if (!hideSurface) { pillBg.alpha = 255; aura.visibility = View.VISIBLE } else { pillBg.alpha = 0; aura.visibility = View.GONE }
 
         anim?.cancel()
         // The glow only fades in while appearing from the camera. Any other morph starts it fully visible: a morph that

@@ -239,9 +239,7 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
             card.addView(cardRow(o))
         }
         card.background = glassShape(context, Color.argb(232, 12, 24, 36), 24f)
-        val first = extras.firstOrNull()
-        if (first != null) { icon2.style(first, ICE, ICON_DP); icon2.fraction = -1f; icon2.setImageDrawable(iconOf(first)); icon2.visibility = VISIBLE }
-        else icon2.visibility = GONE
+        icon2.visibility = GONE
         (icon2.layoutParams as FrameLayout.LayoutParams).also {
             val inset = (((if (pillH > 0) pillH else context.dpi(36)) - context.dpi(ICON_DP)) / 2).coerceAtLeast(0)
             it.marginEnd = inset; it.topMargin = inset
@@ -252,14 +250,10 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
 
     private fun applyTop() {
         val topLp = top.layoutParams as LayoutParams
-        val wantW = if (cardNow) maxOf(pillW, minTopPill()) else -1
-        if (topLp.width != wantW || (cardNow && topLp.gravity != Gravity.CENTER_HORIZONTAL)) {
-            topLp.width = wantW; topLp.gravity = if (cardNow) Gravity.CENTER_HORIZONTAL else Gravity.NO_GRAVITY
-            top.layoutParams = topLp
-        }
-        top.background = if (cardNow) glassShape(context, Color.argb(245, 9, 18, 28), 100f) else null
+        top.background = null
         val ph = if (pillH > 0) pillH else context.dpi(36)
-        val h = ph                       // the strip is exactly the collapsed pill's height, whatever the camera
+        // a drop card has no camera pill: its top strip is only the clearance under the camera
+        val h = if (cardNow) maxOf(ph, camH) + context.dpi(4) else ph
         val g = gapPx()
         val inset = ((ph - context.dpi(ICON_DP)) / 2).coerceAtLeast(0)
         val lp = top.layoutParams as LayoutParams
@@ -294,7 +288,7 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
             var want = maxOf(strip, msg + context.dpi(36))
             if (cardNow) {
                 val t = maxOf(title.paint.measureText(title.text.toString()), minOf(sub.paint.measureText(sub.text.toString()), context.dp(210f))).toInt()
-                want = maxOf(minTopPill(), pillW, (t + context.dpi(12 + 40 + 12 + 8 + 20 + 12 + 12)).coerceIn(context.dpi(270), context.dpi(340)))
+                want = ((t + context.dpi(12 + 40 + 12 + 8 + 20 + 12 + 12)).coerceIn(context.dpi(270), context.dpi(340)))
             }
             super.onMeasure(MeasureSpec.makeMeasureSpec(want, MeasureSpec.EXACTLY), h)
         } else super.onMeasure(w, h)
@@ -357,10 +351,11 @@ class BannerView(ctx: Context) : LinearLayout(ctx) {
         }
         if (cardNow) {
             title.visibility = GONE; value.visibility = GONE; below.visibility = GONE
+            icon.visibility = GONE
             card.visibility = VISIBLE
             bindCard(a, accent)
             setPadding(0, 0, 0, context.dpi(6))
-        } else { card.visibility = GONE; icon2.visibility = GONE }
+        } else { card.visibility = GONE; icon2.visibility = GONE; icon.visibility = VISIBLE }
     }
 }
 
