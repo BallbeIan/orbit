@@ -744,7 +744,8 @@ class GenericExpandedView(ctx: Context, private val onWantKeyboard: () -> Unit, 
                 l.contains("bluetooth", true) -> Icon.BLUETOOTH
                 l.contains("headphone", true) -> Icon.HEADPHONES
                 l.contains("back", true) -> Icon.CHEVRON
-                l.contains("speaker", true) || l.contains("earpiece", true) -> Icon.VOLUME
+                l.contains("earpiece", true) -> Icon.CALL
+                l.contains("speaker", true) -> Icon.VOLUME
                 else -> Icon.MORE
             }
             val cell = LinearLayout(ctx).apply { orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; isClickable = true; setOnClickListener { b.run() } }

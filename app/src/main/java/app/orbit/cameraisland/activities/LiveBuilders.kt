@@ -39,7 +39,18 @@ class LiveBuilders(private val ctx: Context) {
     private fun buttons(d: NotifData, max: Int = 4): List<ActionButton> =
         d.actions.filter { it.actionIntent != null && !isReply(it) }.take(max).map { act ->
             val label = act.title?.toString().orEmpty()
-            ActionButton(label, colorFor(label)) { act.actionIntent?.let { Intents.send(ctx, it) } }
+            ActionButton(label, colorFor(label)) {
+                // if the app refuses the action (e.g. it was updated meanwhile), at least open it
+                val ok = act.actionIntent?.let { Intents.send(ctx, it) } ?: false
+                if (!ok) open(d)()
+                if (!d.ongoing) {
+                    // A message / alert card is done once one of its actions ran: take it off the island, and, for
+                    // "mark as read" style actions, clear the notification too in case the app does not.
+                    if (Regex("read|dismiss|archive|done|delete|clear").containsMatchIn(label.lowercase()))
+                        handler.postDelayed({ try { app.orbit.cameraisland.IslandService.instance?.cancelNotification(d.key) } catch (_: Exception) {} }, 700)
+                    IslandController.remove(id(d))
+                }
+            }
         }
 
     private fun isReply(a: Notification.Action) = a.remoteInputs?.any { it.allowFreeFormInput } == true
@@ -161,15 +172,13 @@ class LiveBuilders(private val ctx: Context) {
             // Audio output: a menu of the outputs the phone has (earpiece, speaker, headphones, Bluetooth).
             // Android lets only the app that owns a call (the phone app) change its audio output, so the menu is offered for
             // phone-app calls only, and dropped for the rest of a call once the system has refused a change.
-            if (!has("speaker") && systemCall && d.key !in routeBlocked) {
+            if (!has("speaker") && CallControls.routes(ctx).size > 1) {
                 val kind = CallControls.currentKind(ctx)
-                controls += ActionButton(kind.label + " \u25BE", if (kind != CallControls.Kind.EARPIECE) BLUE else 0) {
-                    routeMenu.add(d.key); refresh()
-                }
+                controls += ActionButton(kind.label, if (kind != CallControls.Kind.EARPIECE) BLUE else 0) { cycleRoute(systemCall, d, refresh) }
             }
             // App calls (WhatsApp...): Android won't let us move their audio, so, if the user opted in, press the app's
             // own speaker button through the accessibility service.
-            if (!has("speaker") && !systemCall && InAppSpeaker.available() &&
+            if (!has("speaker") && !systemCall && CallControls.routes(ctx).size <= 1 && InAppSpeaker.available() &&
                 app.orbit.cameraisland.settings.Prefs.get(ctx).getBoolean(app.orbit.cameraisland.settings.Prefs.APP_CALL_SPEAKER, false)) {
                 val on = CallControls.currentKind(ctx) == CallControls.Kind.SPEAKER
                 controls += ActionButton(tr("Speaker"), if (on) BLUE else 0) {
@@ -181,6 +190,23 @@ class LiveBuilders(private val ctx: Context) {
         }
         a.buttons = btns
         return a
+    }
+
+    /** One tap moves the call audio to the next output: earpiece, speaker, headphones, Bluetooth, and round again. */
+    private fun cycleRoute(systemCall: Boolean, d: NotifData, refresh: () -> Unit) {
+        val routes = CallControls.routes(ctx)
+        if (routes.size < 2) return
+        val cur = CallControls.currentKind(ctx)
+        val i = routes.indexOfFirst { it.kind == cur }
+        val next = routes[(i + 1) % routes.size]
+        CallControls.setRoute(ctx, next)
+        handler.postDelayed({
+            // an app's own call may refuse the change; its own speaker button is the fallback (if the user allowed it)
+            if (!systemCall && CallControls.currentKind(ctx) != next.kind && next.kind == CallControls.Kind.SPEAKER && InAppSpeaker.available() &&
+                app.orbit.cameraisland.settings.Prefs.get(ctx).getBoolean(app.orbit.cameraisland.settings.Prefs.APP_CALL_SPEAKER, false))
+                InAppSpeaker.press(ctx, d) { handler.postDelayed({ refresh() }, 300) }
+            else refresh()
+        }, 400)
     }
 
     /** Calls whose audio-output menu is open (it replaces the button row until a choice is made). */
