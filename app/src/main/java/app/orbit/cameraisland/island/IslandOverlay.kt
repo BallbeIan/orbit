@@ -991,6 +991,30 @@ class IslandOverlay(private val ctx: Context, private val windowType: Int) {
         }
     }
 
+    /**
+     * Safety net, run a moment after the screen wakes or a full-screen app closes: if the island is supposed to be
+     * showing but its state is broken (window gone or invisible, half-faded, a window size still held with no
+     * animation running), throw the leftovers away and show it again from scratch. Does nothing when all is well.
+     */
+    fun resyncIfBroken() {
+        val p = primary ?: return
+        if (suppressed || swapping || !canAddWindow()) return
+        if (anim?.isRunning == true || contentAnims.values.any { it.isRunning }) return
+        val t = showing
+        val broken = !attached || hiding || mode == Mode.HIDDEN || root.visibility != View.VISIBLE ||
+            pill.alpha < 0.99f || pill.scaleX < 0.99f || (t != null && t.alpha < 0.99f) || windowHeld
+        if (!broken) return
+        android.util.Log.w("IslandCam", "island state was broken; rebuilding it")
+        pill.animate().cancel()
+        hiding = false
+        resetPillTransform()
+        releaseWindow()
+        root.visibility = View.VISIBLE
+        if (mode == Mode.HIDDEN) mode = entryMode(p, false)
+        bindContent(p)
+        setMode(mode, contentChanged = true, fromDrop = true)
+    }
+
     fun hide() {
         handler.removeCallbacks(bannerEnd)
         handler.removeCallbacks(ticker)

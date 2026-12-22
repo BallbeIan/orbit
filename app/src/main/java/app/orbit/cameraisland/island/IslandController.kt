@@ -166,7 +166,17 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
     private const val PARK_MAX_MS = 15 * 60_000L
 
     /** Everything that has to happen when the screen comes on (also used when a missed SCREEN_ON is noticed late). */
+    private val watchdog = Runnable { overlay?.resyncIfBroken() }
+
+    /** Checks twice, shortly after something that tends to leave the island in a bad state (wake, full-screen exit). */
+    private fun scheduleWatchdog() {
+        handler.removeCallbacks(watchdog)
+        handler.postDelayed(watchdog, 700)
+        handler.postDelayed(watchdog, 2500)
+    }
+
     private fun onScreenOn() {
+        scheduleWatchdog()
         screenOn = true; overlay?.setPaused(false); a11y?.refreshWindowState(); a11y?.refreshWindowStateSoon()
         primarySince = SystemClock.uptimeMillis()   // time with the screen off doesn't count as shown
         releaseParked()
@@ -533,12 +543,14 @@ object IslandController : SharedPreferences.OnSharedPreferenceChangeListener {
     fun setFullscreen(v: Boolean) {
         if (fullscreen == v) return
         fullscreen = v
+        scheduleWatchdog()
         recompute()
     }
 
     private fun setPanel(v: Boolean) {
         if (panelOpen == v) return
         panelOpen = v
+        scheduleWatchdog()
         recompute()
     }
 
